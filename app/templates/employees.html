@@ -178,6 +178,10 @@ availabilityForm.addEventListener('submit', async event => {
       method: 'POST',
       body: { day_of_week: Number(day_of_week), start_time, end_time },
     });
+    const availability = availabilityByEmployee.get(employee_id);
+  availability.slots.push(slot);
+    renderAvailability(availability);
+    
     availabilityForm.reset();
     showMessage('Availability added.');
   } catch (error) {
