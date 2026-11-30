@@ -402,3 +402,38 @@ def validate_weekly_hour_limit(employee_id: int, proposed_limit: float) -> None:
                     "Adjust the schedule before lowering the limit."
                 ],
             )
+
+
+def validate_availability_change(employee_id: int, remaining_slots: list[dict]) -> None:
+    """Require remaining availability to cover today's and future assignments."""
+    rows = get_db().execute(
+        """
+        SELECT id, date, start_time, end_time
+        FROM shifts
+        WHERE employee_id = ? AND status = 'assigned' AND date >= ?
+        ORDER BY date, id
+        """,
+        (employee_id, date.today().isoformat()),
+    )
+
+    violations = []
+    for row in rows:
+        weekday = date.fromisoformat(row["date"]).weekday()
+        covered = any(
+            slot["day_of_week"] == weekday
+            and constraints.parse_time(slot["start_time"])
+            <= constraints.parse_time(row["start_time"])
+            and constraints.parse_time(slot["end_time"]) >= constraints.parse_time(row["end_time"])
+            for slot in remaining_slots
+        )
+        if not covered:
+            violations.append(
+                f"Shift {row['id']} on {row['date']} requires availability "
+                f"from {row['start_time']} to {row['end_time']}."
+            )
+
+    if violations:
+        raise ConflictError(
+            "Adjust the schedule before removing required availability",
+            violations,
+        )
