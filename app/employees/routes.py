@@ -52,5 +52,20 @@ def update_weekly_hours(employee_id: int):
     return jsonify(employee)
 
 
+@bp.patch("/api/employees/<int:employee_id>/qualifications")
+@role_required("manager")
+def update_qualifications(employee_id: int):
+    data = require_json(request.get_json(silent=True))
+    qualifications = service.validate_qualifications(data.get("qualifications"))
+
+    db = get_db()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        scheduling.validate_qualification_change(employee_id, qualifications)
+        employee = service.update_qualifications(employee_id, data)
+
+    return jsonify(employee)
+
+
 # TODO(Interface Designer): get one employee, update details and deactivate are still
 # to build (see docs/api-spec.md). Use @role_required("manager") for manager-only routes.

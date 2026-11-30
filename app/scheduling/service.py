@@ -402,3 +402,29 @@ def validate_weekly_hour_limit(employee_id: int, proposed_limit: float) -> None:
                     "Adjust the schedule before lowering the limit."
                 ],
             )
+
+
+def validate_qualification_change(employee_id: int, qualifications: list[str]) -> None:
+    """Reject qualification removal needed by today's or future assignments."""
+    proposed = {qualification.casefold() for qualification in qualifications}
+    rows = get_db().execute(
+        """
+        SELECT id, date, required_qualification
+        FROM shifts
+        WHERE employee_id = ? AND status = 'assigned' AND date >= ?
+        ORDER BY date, id
+        """,
+        (employee_id, date.today().isoformat()),
+    )
+
+    violations = []
+    for row in rows:
+        required = row["required_qualification"]
+        if required and required.casefold() not in proposed:
+            violations.append(f"Shift {row['id']} on {row['date']} requires {required}.")
+
+    if violations:
+        raise ConflictError(
+            "Adjust the schedule before removing required qualifications",
+            violations,
+        )

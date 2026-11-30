@@ -19,7 +19,7 @@ from collections import defaultdict
 
 from app.db import get_db
 from app.errors import ConflictError, NotFoundError, ValidationError
-from app.validation import parse_time
+from app.validation import parse_qualifications, parse_time
 
 
 def list_employees(include_inactive: bool = False) -> list[dict]:
@@ -95,20 +95,26 @@ def create_employee(data: dict) -> dict:
         fields[field] = value
 
     max_weekly_hours = validate_weekly_hours(data.get("max_weekly_hours", 40))
+    qualifications = parse_qualifications(data.get("qualifications"))
     db = get_db()
     cursor = db.execute(
         """
-        INSERT INTO employees (name, position, max_weekly_hours)
-        VALUES (?, ?, ?)
+        INSERT INTO employees (name, position, qualifications, max_weekly_hours)
+        VALUES (?, ?, ?, ?)
         """,
-        (fields["name"], fields["position"], max_weekly_hours),
+        (
+            fields["name"],
+            fields["position"],
+            json.dumps(qualifications),
+            max_weekly_hours,
+        ),
     )
     db.commit()
 
     return {
         "id": cursor.lastrowid,
         **fields,
-        "qualifications": [],
+        "qualifications": qualifications,
         "max_weekly_hours": max_weekly_hours,
         "availability": [],
         "active": 1,
@@ -129,6 +135,29 @@ def update_weekly_hours(employee_id: int, data: dict) -> dict:
             raise NotFoundError(f"Employee {employee_id} not found")
 
     return {"id": employee_id, "max_weekly_hours": max_weekly_hours}
+
+
+def validate_qualifications(value) -> list[str]:
+    """Validate and normalize qualifications supplied for an update."""
+    if not isinstance(value, (list, str)):
+        raise ValidationError("qualifications must be a list or comma-separated string")
+    return parse_qualifications(value)
+
+
+def update_qualifications(employee_id: int, data: dict) -> dict:
+    """Replace an employee's qualifications with a normalized list."""
+    qualifications = validate_qualifications(data.get("qualifications"))
+    db = get_db()
+
+    with db:
+        result = db.execute(
+            "UPDATE employees SET qualifications = ? WHERE id = ?",
+            (json.dumps(qualifications), employee_id),
+        )
+        if result.rowcount == 0:
+            raise NotFoundError(f"Employee {employee_id} not found")
+
+    return {"id": employee_id, "qualifications": qualifications}
 
 
 def get_availability(employee_id: int) -> list[dict]:
