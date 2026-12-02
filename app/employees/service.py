@@ -208,3 +208,40 @@ def add_availability(employee_id: int, data: dict) -> dict:
 
     db.commit()
     return {"day_of_week": day, "start_time": start, "end_time": end}
+
+
+def validate_availability_slot(data: dict) -> dict:
+    """Normalize the weekday and times identifying an availability slot."""
+    day = data.get("day_of_week")
+    if type(day) is not int or not 0 <= day <= 6:
+        raise ValidationError("day_of_week must be an integer from 0 to 6")
+
+    start = parse_time(data.get("start_time"), "start_time")
+    end = parse_time(data.get("end_time"), "end_time")
+    if end <= start:
+        raise ValidationError("end_time must be after start_time")
+
+    return {"day_of_week": day, "start_time": start, "end_time": end}
+
+
+def remove_availability(employee_id: int, data: dict) -> None:
+    """Remove one employee availability slot identified by weekday and times."""
+    slot = validate_availability_slot(data)
+
+    start = parse_time(data.get("start_time"), "start_time")
+    end = parse_time(data.get("end_time"), "end_time")
+    if end <= start:
+        raise ValidationError("end_time must be after start_time")
+
+    db = get_db()
+    with db:
+        result = db.execute(
+            """
+            DELETE FROM availability
+            WHERE employee_id = ? AND day_of_week = ?
+              AND start_time = ? AND end_time = ?
+            """,
+            (employee_id, slot["day_of_week"], slot["start_time"], slot["end_time"]),
+        )
+        if result.rowcount == 0:
+            raise NotFoundError("Employee availability slot not found")

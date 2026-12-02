@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, render_template, request
 from app.auth.decorators import role_required
 from app.db import get_db
 from app.employees import service
+from app.errors import NotFoundError
 from app.scheduling import service as scheduling
 from app.validation import require_json
 
@@ -52,18 +53,33 @@ def update_weekly_hours(employee_id: int):
     return jsonify(employee)
 
 
+@bp.delete("/api/employees/<int:employee_id>/availability")
+@role_required("manager")
+def remove_availability(employee_id: int):
+    data = require_json(request.get_json(silent=True))
+    slot = service.validate_availability_slot(data)
+    db = get_db()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        existing = service.get_availability(employee_id)
+        if slot not in existing:
+            raise NotFoundError("Employee availability slot not found")
+        remaining = [item for item in existing if item != slot]
+        scheduling.validate_availability_change(employee_id, remaining)
+        service.remove_availability(employee_id, slot)
+    return "", 204
+
+
 @bp.patch("/api/employees/<int:employee_id>/qualifications")
 @role_required("manager")
 def update_qualifications(employee_id: int):
     data = require_json(request.get_json(silent=True))
     qualifications = service.validate_qualifications(data.get("qualifications"))
-
     db = get_db()
     with db:
         db.execute("BEGIN IMMEDIATE")
         scheduling.validate_qualification_change(employee_id, qualifications)
         employee = service.update_qualifications(employee_id, data)
-
     return jsonify(employee)
 
 

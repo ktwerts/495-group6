@@ -307,6 +307,61 @@ def test_update_weekly_hours_rejects_unknown_employee(manager):
     assert response.status_code == 404
 
 
+def test_manager_can_remove_one_availability_slot(manager):
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+    url = f"/api/employees/{employee_id}/availability"
+
+    monday = {"day_of_week": 0, "start_time": "09:00", "end_time": "13:00"}
+    tuesday = {"day_of_week": 1, "start_time": "10:00", "end_time": "14:00"}
+
+    assert manager.post(url, json=monday).status_code == 201
+    assert manager.post(url, json=tuesday).status_code == 201
+
+    removed = manager.delete(url, json=monday)
+
+    assert removed.status_code == 204
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["availability"] == [tuesday]
+
+
+def test_remove_availability_requires_manager(client, staff):
+    url = "/api/employees/1/availability"
+    slot = {"day_of_week": 0, "start_time": "09:00", "end_time": "13:00"}
+
+    assert staff.delete(url, json=slot).status_code == 403
+
+    staff.post("/api/auth/logout")
+    assert client.delete(url, json=slot).status_code == 401
+
+
+def test_removing_missing_availability_returns_not_found(manager):
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+    url = f"/api/employees/{employee_id}/availability"
+    slot = {"day_of_week": 0, "start_time": "09:00", "end_time": "13:00"}
+
+    assert manager.post(url, json=slot).status_code == 201
+    assert manager.delete(url, json=slot).status_code == 204
+    assert manager.delete(url, json=slot).status_code == 404
+
+    unknown = manager.delete(
+        "/api/employees/999999/availability",
+        json=slot,
+    )
+    assert unknown.status_code == 404
+
+
 def test_manager_can_update_employee_qualifications(manager):
     created = manager.post(
         "/api/employees",
@@ -347,6 +402,37 @@ def test_update_qualifications_rejects_unknown_employee(manager):
     )
 
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {},
+        {"day_of_week": 7, "start_time": "09:00", "end_time": "13:00"},
+        {"day_of_week": True, "start_time": "09:00", "end_time": "13:00"},
+        {"day_of_week": 0, "start_time": "invalid", "end_time": "13:00"},
+        {"day_of_week": 0, "start_time": "13:00", "end_time": "09:00"},
+    ],
+)
+def test_remove_availability_rejects_invalid_input(manager, payload):
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+    url = f"/api/employees/{employee_id}/availability"
+    slot = {"day_of_week": 0, "start_time": "09:00", "end_time": "13:00"}
+    assert manager.post(url, json=slot).status_code == 201
+
+    response = manager.delete(url, json=payload)
+
+    assert response.status_code == 400
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["availability"] == [slot]
 
 
 @pytest.mark.parametrize(

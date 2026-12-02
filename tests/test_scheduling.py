@@ -773,6 +773,44 @@ def test_count_scheduled_staff_between_rejects_bad_range(app, start, end):
         scheduling.count_scheduled_staff_between(start, end)
 
 
+def test_removing_availability_required_by_upcoming_shift_returns_conflict(manager):
+    day = date.today() + timedelta(days=7)
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Host"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+    url = f"/api/employees/{employee_id}/availability"
+    slot = {
+        "day_of_week": day.weekday(),
+        "start_time": "08:00",
+        "end_time": "18:00",
+    }
+    assert manager.post(url, json=slot).status_code == 201
+
+    shift_id = create(
+        manager,
+        date=day.isoformat(),
+        required_qualification="",
+    )
+    assert assign(manager, shift_id, employee_id).status_code == 200
+
+    response = manager.delete(url, json=slot)
+
+    assert response.status_code == 409
+    assert response.get_json()["violations"]
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["availability"] == [slot]
+
+    shifts = manager.get("/api/shifts").get_json()
+    shift = next(item for item in shifts if item["id"] == shift_id)
+    assert shift["employee_id"] == employee_id
+    assert shift["status"] == "assigned"
+
+
 def test_assignment_recognizes_qualifications_from_employee_api(manager):
     created = manager.post(
         "/api/employees",
