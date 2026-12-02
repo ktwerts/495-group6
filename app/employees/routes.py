@@ -58,7 +58,6 @@ def update_weekly_hours(employee_id: int):
 def remove_availability(employee_id: int):
     data = require_json(request.get_json(silent=True))
     slot = service.validate_availability_slot(data)
-
     db = get_db()
     with db:
         db.execute("BEGIN IMMEDIATE")
@@ -68,8 +67,21 @@ def remove_availability(employee_id: int):
         remaining = [item for item in existing if item != slot]
         scheduling.validate_availability_change(employee_id, remaining)
         service.remove_availability(employee_id, slot)
-
     return "", 204
+
+
+@bp.patch("/api/employees/<int:employee_id>/qualifications")
+@role_required("manager")
+def update_qualifications(employee_id: int):
+    data = require_json(request.get_json(silent=True))
+    qualifications = service.validate_qualifications(data.get("qualifications"))
+    db = get_db()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        scheduling.validate_qualification_change(employee_id, qualifications)
+        employee = service.update_qualifications(employee_id, data)
+    return jsonify(employee)
+
 
 
 # TODO(Interface Designer): get one employee, update details and deactivate are still

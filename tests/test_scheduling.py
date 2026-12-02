@@ -809,3 +809,81 @@ def test_removing_availability_required_by_upcoming_shift_returns_conflict(manag
     shift = next(item for item in shifts if item["id"] == shift_id)
     assert shift["employee_id"] == employee_id
     assert shift["status"] == "assigned"
+
+
+def test_assignment_recognizes_qualifications_from_employee_api(manager):
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": [" Food Safety "],
+        },
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    availability = manager.post(
+        f"/api/employees/{employee_id}/availability",
+        json={"day_of_week": 1, "start_time": "08:00", "end_time": "18:00"},
+    )
+    assert availability.status_code == 201
+
+    shift_id = create(manager, required_qualification="FOOD SAFETY")
+    response = assign(manager, shift_id, employee_id)
+
+    assert response.status_code == 200
+    assert response.get_json()["employee_id"] == employee_id
+    assert response.get_json()["status"] == "assigned"
+
+
+@pytest.mark.parametrize(
+    ("qualifications", "expected_status", "saved_qualifications"),
+    [
+        (["cashier"], 409, ["cashier", "food safety"]),
+        (["food safety"], 200, ["food safety"]),
+    ],
+)
+def test_qualification_edit_respects_upcoming_assignments(
+    manager, qualifications, expected_status, saved_qualifications
+):
+    day = date.today() + timedelta(days=7)
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": ["food safety", "cashier"],
+        },
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    availability = manager.post(
+        f"/api/employees/{employee_id}/availability",
+        json={
+            "day_of_week": day.weekday(),
+            "start_time": "08:00",
+            "end_time": "18:00",
+        },
+    )
+    assert availability.status_code == 201
+
+    shift_id = create(
+        manager,
+        date=day.isoformat(),
+        required_qualification="FOOD SAFETY",
+    )
+    assert assign(manager, shift_id, employee_id).status_code == 200
+
+    response = manager.patch(
+        f"/api/employees/{employee_id}/qualifications",
+        json={"qualifications": qualifications},
+    )
+
+    assert response.status_code == expected_status
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["qualifications"] == saved_qualifications
+

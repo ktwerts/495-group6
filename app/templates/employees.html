@@ -8,6 +8,15 @@
 
   <label for="employee-position">Position</label>
   <input id="employee-position" name="position" required maxlength="100">
+  <label for="employee-qualifications">Qualifications</label>
+  <input
+  id="employee-qualifications"
+  name="qualifications"
+  aria-describedby="employee-qualifications-help"
+  >
+  <small id="employee-qualifications-help">
+  Separate qualifications with commas, for example food safety, cashier.
+</small>
   <label for="employee-weekly-hours">Maximum weekly hours</label>
   <input
     id="employee-weekly-hours"
@@ -121,13 +130,53 @@ function addEmployeeRow(employee) {
   const row = employeeTable.tBodies[0].insertRow();
   row.insertCell().textContent = employee.name;
   row.insertCell().textContent = employee.position;
-  row.insertCell().textContent = employee.qualifications.join(', ') || '—';
-  const availability = { 
-    cell: row.insertCell(), 
-    slots: employee.availability, 
-    employeeId: employee.id, 
-    employeeName: employee.name 
+    const qualificationsCell = row.insertCell();
+  const qualificationsForm = document.createElement('form');
+  const qualificationsInput = document.createElement('input');
+  qualificationsInput.value = employee.qualifications.join(', ');
+  qualificationsInput.setAttribute(
+    'aria-label', `Qualifications for ${employee.name}`
+  );
+  qualificationsInput.setAttribute(
+    'aria-describedby', 'employee-qualifications-help'
+  );
+
+  const saveQualificationsButton = document.createElement('button');
+  saveQualificationsButton.type = 'submit';
+  saveQualificationsButton.textContent = 'Save qualifications';
+
+  qualificationsForm.append(qualificationsInput, saveQualificationsButton);
+  qualificationsCell.append(qualificationsForm);
+
+  qualificationsForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    saveQualificationsButton.disabled = true;
+    qualificationsInput.disabled = true;
+
+    try {
+      const updated = await api(`/api/employees/${employee.id}/qualifications`, {
+        method: 'PATCH',
+        body: { qualifications: qualificationsInput.value },
+      });
+      employee.qualifications = updated.qualifications;
+      qualificationsInput.value = updated.qualifications.join(', ');
+      showMessage(`Qualifications saved for ${employee.name}.`);
+    } catch (error) {
+      qualificationsInput.value = employee.qualifications.join(', ');
+      showError(error);
+    } finally {
+      saveQualificationsButton.disabled = false;
+      qualificationsInput.disabled = false;
+    }
+  });
+
+  const availability = {
+    cell: row.insertCell(),
+    slots: employee.availability,
+    employeeId: employee.id,
+    employeeName: employee.name
   };
+
   availabilityByEmployee.set(String(employee.id), availability);
   renderAvailability(availability);
 
