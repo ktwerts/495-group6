@@ -463,4 +463,3 @@ def validate_qualification_change(employee_id: int, qualifications: list[str]) -
             "Adjust the schedule before removing required qualifications",
             violations,
         )
-

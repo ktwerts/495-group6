@@ -83,6 +83,5 @@ def update_qualifications(employee_id: int):
     return jsonify(employee)
 
 
-
 # TODO(Interface Designer): get one employee, update details and deactivate are still
 # to build (see docs/api-spec.md). Use @role_required("manager") for manager-only routes.

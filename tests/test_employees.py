@@ -461,4 +461,3 @@ def test_update_qualifications_rejects_invalid_input(manager, payload):
     employees = manager.get("/api/employees").get_json()
     saved = next(employee for employee in employees if employee["id"] == employee_id)
     assert saved["qualifications"] == ["food safety"]
-

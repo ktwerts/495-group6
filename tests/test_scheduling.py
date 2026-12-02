@@ -886,4 +886,3 @@ def test_qualification_edit_respects_upcoming_assignments(
     employees = manager.get("/api/employees").get_json()
     saved = next(employee for employee in employees if employee["id"] == employee_id)
     assert saved["qualifications"] == saved_qualifications
-
