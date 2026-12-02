@@ -167,6 +167,7 @@ docs/                  architecture, API spec, AI feature, tech debt, checklist,
 
 ## Documentation
 
+- [User manual](docs/user-manual.md) — manager sign-in, employee management, and troubleshooting
 - **[Alpha release checklist](docs/alpha-checklist.md)**: tasks per person and the demo script
 - [Architecture](docs/architecture.md) (Lead Architect)
 - [API specification](docs/api-spec.md) (Interface Designer)
