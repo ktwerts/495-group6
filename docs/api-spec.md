@@ -57,10 +57,21 @@ to enforce a consistent limit.
 ## Employees (Interface Designer)
 
 To create an employee, send `name` and `position` as nonblank strings.
-Leading and trailing whitespace is trimmed. Each field must be at most 100 characters after trimming. A successful request returns
-`201 Created` with `id`, `name`, `position`, `active` (integer `1`),
-`max_weekly_hours` is optional when creating an employee and defaults to 40.
-When supplied, it must be a JSON number greater than 0 and at most 168. Fractional hours are accepted. Booleans, strings, null, and non-finite values are rejected with `400`. A signed-out caller receives `401`, and a signed-in employee receives `403`.
+Leading and trailing whitespace is trimmed, and each field is limited to
+100 characters after trimming.
+
+`qualifications` is optional and defaults to `[]`. It accepts a list of
+qualification names or comma-separated text. Names are trimmed,
+lowercased, deduplicated, and sorted.
+
+`max_weekly_hours` is optional and defaults to 40. When supplied, it must
+be a finite JSON number greater than 0 and at most 168. Fractional hours
+are accepted. Booleans, strings, and null are rejected.
+
+A successful request returns `201` with `id`, `name`, `position`, `active`,
+`qualifications`, `max_weekly_hours`, and an empty `availability` array.
+Invalid input returns `400`, signed-out callers receive `401`, and
+signed-in employees receive `403`.
 
 Managers can update an existing employee's weekly limit using
 `PATCH /api/employees/{employee_id}/weekly-hours`. The field is required
@@ -77,12 +88,25 @@ Both creation and editing require manager access.
 | POST | `/api/employees` | M | JSON with `name` and `position` | Created employee (201) | Implemented |
 | POST | `/api/employees/{employee_id}/availability` | M | JSON with `day_of_week`, `start_time`, and `end_time` | Recorded slot (201) | Implemented |
 | PATCH | `/api/employees/{employee_id}/weekly-hours` | M | `{max_weekly_hours}` | `{id, max_weekly_hours}` (200) | Implemented |
+| PATCH | `/api/employees/{employee_id}/qualifications` | M | `{qualifications}` | `{id, qualifications}` (200) | Implemented |
 
 To record a weekly availability slot, send `day_of_week` as an integer
 from `0` (Monday) to `6` (Sunday), with `start_time` and `end_time` in
 24-hour `HH:MM` format. The end time must be later than the start time
 on the same day. A successful request returns `201 Created` with the
 recorded slot. Invalid input returns `400`, an unknown employee returns `404`, and a slot that overlaps an existing slot for the same employee and weekday returns `409`. Back-to-back slots are allowed.
+
+Managers can replace an employee's qualification list using
+`PATCH /api/employees/{employee_id}/qualifications`. The field is required
+and accepts a list or comma-separated text. An empty list or empty string
+clears qualifications when no protected assignment requires them.
+
+Removing a qualification required by an assigned shift dated today or later
+returns `409`, identifying affected shifts. Managers must adjust those
+assignments first. Rejected edits preserve the saved qualifications.
+
+Missing, null, or unsupported qualification values return `400`. Unknown
+employees return `404`. Editing requires manager access.
 
 **Response for `GET /api/employees`**
 

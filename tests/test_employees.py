@@ -31,6 +31,25 @@ def test_create_employee(manager):
     assert employee in employee_list.get_json()
 
 
+def test_create_employee_saves_normalized_qualifications(manager):
+    response = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": [" Food Safety ", "CASHIER", "food safety"],
+        },
+    )
+
+    assert response.status_code == 201
+    employee = response.get_json()
+    assert employee["qualifications"] == ["cashier", "food safety"]
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(item for item in employees if item["id"] == employee["id"])
+    assert saved["qualifications"] == ["cashier", "food safety"]
+
+
 def test_create_employee_saves_custom_weekly_hours(manager):
     response = manager.post(
         "/api/employees",
@@ -286,3 +305,73 @@ def test_update_weekly_hours_rejects_unknown_employee(manager):
     )
 
     assert response.status_code == 404
+
+
+def test_manager_can_update_employee_qualifications(manager):
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    response = manager.patch(
+        f"/api/employees/{employee_id}/qualifications",
+        json={"qualifications": [" Food Safety ", "CASHIER", "food safety"]},
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["qualifications"] == ["cashier", "food safety"]
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["qualifications"] == ["cashier", "food safety"]
+    assert saved["name"] == "Taylor Brooks"
+    assert saved["position"] == "Cook"
+
+
+def test_update_qualifications_requires_manager(client, staff):
+    url = "/api/employees/1/qualifications"
+    payload = {"qualifications": ["food safety"]}
+
+    assert staff.patch(url, json=payload).status_code == 403
+
+    staff.post("/api/auth/logout")
+    assert client.patch(url, json=payload).status_code == 401
+
+
+def test_update_qualifications_rejects_unknown_employee(manager):
+    response = manager.patch(
+        "/api/employees/999999/qualifications",
+        json={"qualifications": ["food safety"]},
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"qualifications": None}, {"qualifications": 123}, []],
+)
+def test_update_qualifications_rejects_invalid_input(manager, payload):
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": ["food safety"],
+        },
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    response = manager.patch(
+        f"/api/employees/{employee_id}/qualifications",
+        json=payload,
+    )
+
+    assert response.status_code == 400
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["qualifications"] == ["food safety"]
