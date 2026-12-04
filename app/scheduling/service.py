@@ -125,10 +125,8 @@ def _get_shift(shift_id: int) -> dict:
 
 
 def _get_employee(employee_id: int) -> dict:
-    for employee in employees.list_employees(include_inactive=True):
-        if employee["id"] == employee_id:
-            return employee
-    raise NotFoundError(f"Employee {employee_id} not found")
+    """Retrieve one employee through the Employees service."""
+    return employees.get_employee(employee_id)
 
 
 def assign_shift(shift_id: int, employee_id: int) -> dict:

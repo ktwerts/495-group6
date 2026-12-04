@@ -64,8 +64,27 @@ def list_employees(include_inactive: bool = False) -> list[dict]:
 
 
 def get_employee(employee_id: int) -> dict:
-    """Return one employee, or raise NotFoundError."""
-    raise NotImplementedError("employees.get_employee")
+    """Return an employee, including inactive records, or raise NotFoundError."""
+    row = (
+        get_db()
+        .execute(
+            """
+        SELECT id, name, position, qualifications, max_weekly_hours, active
+        FROM employees
+        WHERE id = ?
+        """,
+            (employee_id,),
+        )
+        .fetchone()
+    )
+
+    if row is None:
+        raise NotFoundError(f"Employee {employee_id} not found")
+
+    employee = dict(row)
+    employee["qualifications"] = json.loads(employee["qualifications"])
+    employee["availability"] = get_availability(employee_id)
+    return employee
 
 
 def validate_weekly_hours(value) -> float:

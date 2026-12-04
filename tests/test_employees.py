@@ -8,7 +8,8 @@ Fixtures available: client, manager (logged-in manager), staff (logged-in employ
 import pytest
 
 from app.db import get_db
-from app.employees.service import get_availability
+from app.employees.service import get_availability, get_employee
+from app.errors import NotFoundError
 
 
 def test_create_employee(manager):
@@ -461,3 +462,61 @@ def test_update_qualifications_rejects_invalid_input(manager, payload):
     employees = manager.get("/api/employees").get_json()
     saved = next(employee for employee in employees if employee["id"] == employee_id)
     assert saved["qualifications"] == ["food safety"]
+
+
+def test_get_employee_returns_saved_employee(app, manager):
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": ["food safety"],
+            "max_weekly_hours": 24,
+        },
+    )
+    assert created.status_code == 201
+    expected = created.get_json()
+
+    with app.app_context():
+        employee = get_employee(expected["id"])
+
+    assert employee == expected
+
+
+def test_get_employee_rejects_unknown_id(app):
+    with app.app_context():
+        with pytest.raises(NotFoundError):
+            get_employee(999999)
+
+
+def test_get_employee_includes_availability_for_inactive_record(app, manager):
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": ["food safety"],
+        },
+    )
+    assert created.status_code == 201
+    expected = created.get_json()
+    employee_id = expected["id"]
+    slot = {"day_of_week": 0, "start_time": "09:00", "end_time": "13:00"}
+
+    assert (
+        manager.post(
+            f"/api/employees/{employee_id}/availability",
+            json=slot,
+        ).status_code
+        == 201
+    )
+
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE employees SET active = 0 WHERE id = ?", (employee_id,))
+        db.commit()
+        employee = get_employee(employee_id)
+
+    expected["active"] = 0
+    expected["availability"] = [slot]
+    assert employee == expected
