@@ -90,5 +90,5 @@ def update_employee_details(employee_id: int):
     return jsonify(service.update_employee_details(employee_id, data))
 
 
-# TODO(Interface Designer): get one employee, update details and deactivate are still
-# to build (see docs/api-spec.md). Use @role_required("manager") for manager-only routes.
+# TODO(Interface Designer): get one employee and deactivate are still to build.
+# Use @role_required("manager") for manager-only routes.

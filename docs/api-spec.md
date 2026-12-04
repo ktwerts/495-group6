@@ -110,6 +110,7 @@ Deletion returns `409` if the remaining availability would leave an
 assigned shift dated today or later uncovered. The response identifies
 the affected shifts, and the slot is preserved. Managers must adjust
 those assignments before removing the required availability.
+
 Managers can replace an employee's qualification list using
 `PATCH /api/employees/{employee_id}/qualifications`. The field is required
 and accepts a list or comma-separated text. An empty list or empty string
@@ -118,6 +119,9 @@ clears qualifications when no protected assignment requires them.
 Removing a qualification required by an assigned shift dated today or later
 returns `409`, identifying affected shifts. Managers must adjust those
 assignments first. Rejected edits preserve the saved qualifications.
+
+Missing, null, or unsupported qualification values return `400`. Unknown
+employees return `404`. Editing requires manager access.
 
 Managers can update an employee's name and position using
 `PATCH /api/employees/{employee_id}/details`. Both fields are required
@@ -128,9 +132,6 @@ A successful update returns `200` with the employee ID and normalized
 name and position. Qualifications, availability, weekly-hour limits, and
 active status are preserved. Invalid input returns `400`, and an unknown
 employee returns `404`. Access requires a signed-in manager.
-
-Missing, null, or unsupported qualification values return `400`. Unknown
-employees return `404`. Editing requires manager access.
 
 **Response for `GET /api/employees`**
 
