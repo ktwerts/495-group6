@@ -101,8 +101,8 @@ def validate_weekly_hours(value) -> float:
     return float(value)
 
 
-def create_employee(data: dict) -> dict:
-    """Create an active employee from a name and position."""
+def validate_employee_details(data: dict) -> dict:
+    """Validate and trim an employee's name and position."""
     fields = {}
     for field in ("name", "position"):
         value = data.get(field)
@@ -112,6 +112,12 @@ def create_employee(data: dict) -> dict:
         if len(value) > 100:
             raise ValidationError(f"{field} must be at most 100 characters")
         fields[field] = value
+    return fields
+
+
+def create_employee(data: dict) -> dict:
+    """Create an active employee from a name and position."""
+    fields = validate_employee_details(data)
 
     max_weekly_hours = validate_weekly_hours(data.get("max_weekly_hours", 40))
     qualifications = parse_qualifications(data.get("qualifications"))
@@ -138,6 +144,22 @@ def create_employee(data: dict) -> dict:
         "availability": [],
         "active": 1,
     }
+
+
+def update_employee_details(employee_id: int, data: dict) -> dict:
+    """Update an employee's name and position."""
+    fields = validate_employee_details(data)
+    db = get_db()
+
+    with db:
+        result = db.execute(
+            "UPDATE employees SET name = ?, position = ? WHERE id = ?",
+            (fields["name"], fields["position"], employee_id),
+        )
+        if result.rowcount == 0:
+            raise NotFoundError(f"Employee {employee_id} not found")
+
+    return {"id": employee_id, **fields}
 
 
 def update_weekly_hours(employee_id: int, data: dict) -> dict:

@@ -61,6 +61,21 @@ than zero and no more than 168.
 Add availability before assigning shifts. The employee must have recorded
 availability covering the entire shift.
 
+### Correct an employee's name or position
+
+1. Find the employee in the Employees table.
+2. Edit their **Name** and **Position** fields.
+3. Select **Save details**.
+4. Confirm the success message.
+
+Both fields must contain text and are limited to 100 characters after
+trimming surrounding spaces. A rejected save restores the previous
+values and displays an error.
+
+Saved edits remain after refreshing. The availability dropdown also
+updates to show the employee's new name. Changing these details preserves
+their qualifications, availability, weekly-hour limit, and assignments.
+
 ### Set and update weekly-hour limits
 1. Find the employee in the table.
 2. Enter the new value in their **Weekly limit** field.

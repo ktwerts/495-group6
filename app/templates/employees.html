@@ -128,8 +128,75 @@ function renderAvailability(availability) {
 
 function addEmployeeRow(employee) {
   const row = employeeTable.tBodies[0].insertRow();
-  row.insertCell().textContent = employee.name;
-  row.insertCell().textContent = employee.position;
+    const nameCell = row.insertCell();
+  const positionCell = row.insertCell();
+  const detailsForm = document.createElement('form');
+  detailsForm.id = `employee-details-${employee.id}`;
+
+  const nameInput = document.createElement('input');
+  nameInput.name = 'name';
+  nameInput.value = employee.name;
+  nameInput.required = true;
+  nameInput.maxLength = 100;
+  nameInput.setAttribute('aria-label', `Name for employee ${employee.id}`);
+
+  const positionInput = document.createElement('input');
+  positionInput.name = 'position';
+  positionInput.value = employee.position;
+  positionInput.required = true;
+  positionInput.maxLength = 100;
+  positionInput.setAttribute('form', detailsForm.id);
+  positionInput.setAttribute('aria-label', `Position for employee ${employee.id}`);
+
+  const saveDetailsButton = document.createElement('button');
+  saveDetailsButton.type = 'submit';
+  saveDetailsButton.textContent = 'Save details';
+
+  detailsForm.append(nameInput, saveDetailsButton);
+  nameCell.append(detailsForm);
+  positionCell.append(positionInput);
+
+  detailsForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    saveDetailsButton.disabled = true;
+    nameInput.disabled = true;
+    positionInput.disabled = true;
+
+    try {
+      const updated = await api(`/api/employees/${employee.id}/details`, {
+        method: 'PATCH',
+        body: { name: nameInput.value, position: positionInput.value },
+      });
+      employee.name = updated.name;
+      employee.position = updated.position;
+      nameInput.value = updated.name;
+      positionInput.value = updated.position;
+
+      for (const option of availabilityEmployee.options) {
+        if (option.value === String(employee.id)) {
+          option.textContent = updated.name;
+        }
+      }
+
+      availability.employeeName = updated.name;
+      renderAvailability(availability);
+      qualificationsInput.setAttribute('aria-label', `Qualifications for ${updated.name}`);
+      hoursInput.setAttribute('aria-label', `Maximum weekly hours for ${updated.name}`);
+      const deactivateButton = row.querySelector('[data-action="deactivate"]');
+      if (deactivateButton) {
+        deactivateButton.setAttribute('aria-label', `Deactivate ${updated.name}`);
+      }
+      showMessage('Employee details saved.');
+    } catch (error) {
+      nameInput.value = employee.name;
+      positionInput.value = employee.position;
+      showError(error);
+    } finally {
+      saveDetailsButton.disabled = false;
+      nameInput.disabled = false;
+      positionInput.disabled = false;
+    }
+  });
     const qualificationsCell = row.insertCell();
   const qualificationsForm = document.createElement('form');
   const qualificationsInput = document.createElement('input');
