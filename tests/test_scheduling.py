@@ -11,6 +11,7 @@ from app.db import get_db
 from app.errors import ValidationError
 from app.scheduling import constraints
 from app.scheduling import service as scheduling
+from tests.conftest import STAFF
 
 SHIFT = {
     "date": "2026-11-17",
@@ -886,6 +887,90 @@ def test_qualification_edit_respects_upcoming_assignments(
     employees = manager.get("/api/employees").get_json()
     saved = next(employee for employee in employees if employee["id"] == employee_id)
     assert saved["qualifications"] == saved_qualifications
+
+
+def test_employee_sees_only_their_own_shifts(app, manager):
+    employee_id = add_employee(app, name="Taylor Brooks")
+    other_id = add_employee(app, name="Other Employee")
+    today = date.today()
+    day = today + timedelta(days=(1 - today.weekday()) % 7)
+
+    own_shift_id = create(manager, date=day.isoformat())
+    other_shift_id = create(manager, date=day.isoformat())
+    assert assign(manager, own_shift_id, employee_id).status_code == 200
+    assert assign(manager, other_shift_id, other_id).status_code == 200
+    for offset in (-7, 7):
+        outside_day = day + timedelta(days=offset)
+        outside_shift_id = create(manager, date=outside_day.isoformat())
+        assert assign(manager, outside_shift_id, employee_id).status_code == 200
+
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "UPDATE users SET employee_id = ? WHERE username = ?",
+            (employee_id, STAFF["username"]),
+        )
+        db.commit()
+
+    employee_client = app.test_client()
+    assert employee_client.post("/api/auth/login", json=STAFF).status_code == 200
+
+    response = employee_client.get(f"/api/my-shifts?start={day.isoformat()}&days=7")
+
+    assert response.status_code == 200
+    shifts = response.get_json()
+    assert [shift["id"] for shift in shifts] == [own_shift_id]
+    assert shifts[0]["employee_id"] == employee_id
+    empty_start = day + timedelta(days=1)
+    empty = employee_client.get(f"/api/my-shifts?start={empty_start.isoformat()}&days=6")
+    assert empty.status_code == 200
+    assert empty.get_json() == []
+
+    attempted_override = employee_client.get(
+        f"/api/my-shifts?start={day.isoformat()}&days=7&employee_id={other_id}"
+    )
+    assert attempted_override.status_code == 200
+    assert [shift["id"] for shift in attempted_override.get_json()] == [own_shift_id]
+
+
+def test_my_shifts_requires_employee_role(client, manager):
+    assert manager.get("/api/my-shifts").status_code == 403
+
+    manager.post("/api/auth/logout")
+    assert client.get("/api/my-shifts").status_code == 401
+
+
+def test_my_shifts_requires_linked_employee_record(staff):
+    response = staff.get("/api/my-shifts")
+
+    assert response.status_code == 403
+    assert "link your employee record" in response.get_json()["error"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "start=not-a-date",
+        "days=0",
+        "days=32",
+        "days=invalid",
+    ],
+)
+def test_my_shifts_rejects_invalid_date_range(app, staff, query):
+    employee_id = add_employee(app)
+
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "UPDATE users SET employee_id = ? WHERE username = ?",
+            (employee_id, STAFF["username"]),
+        )
+        db.commit()
+
+    response = staff.get(f"/api/my-shifts?{query}")
+
+    assert response.status_code == 400
+    assert response.get_json()["error"]
 
 
 @pytest.mark.parametrize("days_ahead", [0, 7])

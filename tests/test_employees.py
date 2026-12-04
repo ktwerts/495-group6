@@ -8,7 +8,8 @@ Fixtures available: client, manager (logged-in manager), staff (logged-in employ
 import pytest
 
 from app.db import get_db
-from app.employees.service import get_availability
+from app.employees.service import get_availability, get_employee
+from app.errors import NotFoundError
 
 
 def test_create_employee(manager):
@@ -461,6 +462,152 @@ def test_update_qualifications_rejects_invalid_input(manager, payload):
     employees = manager.get("/api/employees").get_json()
     saved = next(employee for employee in employees if employee["id"] == employee_id)
     assert saved["qualifications"] == ["food safety"]
+
+
+def test_get_employee_returns_saved_employee(app, manager):
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": ["food safety"],
+            "max_weekly_hours": 24,
+        },
+    )
+    assert created.status_code == 201
+    expected = created.get_json()
+
+    with app.app_context():
+        employee = get_employee(expected["id"])
+
+    assert employee == expected
+
+
+def test_get_employee_rejects_unknown_id(app):
+    with app.app_context():
+        with pytest.raises(NotFoundError):
+            get_employee(999999)
+
+
+def test_get_employee_includes_availability_for_inactive_record(app, manager):
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brooks",
+            "position": "Cook",
+            "qualifications": ["food safety"],
+        },
+    )
+    assert created.status_code == 201
+    expected = created.get_json()
+    employee_id = expected["id"]
+    slot = {"day_of_week": 0, "start_time": "09:00", "end_time": "13:00"}
+
+    assert (
+        manager.post(
+            f"/api/employees/{employee_id}/availability",
+            json=slot,
+        ).status_code
+        == 201
+    )
+
+    with app.app_context():
+        db = get_db()
+        db.execute("UPDATE employees SET active = 0 WHERE id = ?", (employee_id,))
+        db.commit()
+        employee = get_employee(employee_id)
+
+    expected["active"] = 0
+    expected["availability"] = [slot]
+    assert employee == expected
+
+
+def test_manager_can_edit_employee_details_without_changing_other_fields(manager):
+    created = manager.post(
+        "/api/employees",
+        json={
+            "name": "Taylor Brook",
+            "position": "Cook",
+            "qualifications": ["food safety"],
+            "max_weekly_hours": 24,
+        },
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+    slot = {"day_of_week": 0, "start_time": "09:00", "end_time": "17:00"}
+    assert manager.post(f"/api/employees/{employee_id}/availability", json=slot).status_code == 201
+
+    response = manager.patch(
+        f"/api/employees/{employee_id}/details",
+        json={"name": " Taylor Brooks ", "position": " Lead Cook "},
+    )
+
+    assert response.status_code == 200
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["name"] == "Taylor Brooks"
+    assert saved["position"] == "Lead Cook"
+    assert saved["qualifications"] == ["food safety"]
+    assert saved["max_weekly_hours"] == 24
+    assert saved["availability"] == [slot]
+    assert saved["active"] == 1
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("name", ""),
+        ("name", "   "),
+        ("name", "A" * 101),
+        ("name", None),
+        ("position", ""),
+        ("position", "   "),
+        ("position", "A" * 101),
+        ("position", 123),
+    ],
+)
+def test_edit_employee_details_rejects_invalid_input(manager, field, value):
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+    details = {"name": "Taylor Brooks", "position": "Cook"}
+    details[field] = value
+
+    response = manager.patch(
+        f"/api/employees/{employee_id}/details",
+        json=details,
+    )
+
+    assert response.status_code == 400
+    assert field in response.get_json()["error"]
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["name"] == "Taylor Brooks"
+    assert saved["position"] == "Cook"
+
+
+def test_edit_employee_details_requires_manager(client, staff):
+    url = "/api/employees/1/details"
+    details = {"name": "Taylor Brooks", "position": "Cook"}
+
+    assert staff.patch(url, json=details).status_code == 403
+
+    staff.post("/api/auth/logout")
+    assert client.patch(url, json=details).status_code == 401
+
+
+def test_edit_employee_details_rejects_unknown_employee(manager):
+    response = manager.patch(
+        "/api/employees/999999/details",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+
+    assert response.status_code == 404
 
 
 def test_manager_can_deactivate_employee_without_deleting_record(app, manager):

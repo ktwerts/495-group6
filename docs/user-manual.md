@@ -27,9 +27,22 @@ per minute per IP address and twenty per hour per submitted username.
 Your administrator may configure different limits. Wait for the applicable
 window to expire before trying again.
 
-Employee accounts have restricted access. The employee home page currently
-shows a **My shifts** placeholder; employee self-service scheduling remains
-in development.
+Employee accounts open **My shifts** on the home page. Each account must
+be linked to its employee record by an administrator.
+
+## View your assigned shifts
+
+1. Sign in with your individual employee account.
+2. On **My shifts**, choose a **Start** date.
+3. Select 7, 14, or 31 days, then **Show shifts**.
+4. Read the dates, times, and required qualifications in the table.
+
+The initial view starts today and covers seven days. Only your assigned
+shifts are displayed. If none match, the page shows
+**No assigned shifts in this date range**.
+
+If asked to link your employee record, contact your administrator.
+Employee accounts cannot view other employees' schedules or manage shifts.
 
 ## Manage employees
 
@@ -47,6 +60,21 @@ than zero and no more than 168.
 
 Add availability before assigning shifts. The employee must have recorded
 availability covering the entire shift.
+
+### Correct an employee's name or position
+
+1. Find the employee in the Employees table.
+2. Edit their **Name** and **Position** fields.
+3. Select **Save details**.
+4. Confirm the success message.
+
+Both fields must contain text and are limited to 100 characters after
+trimming surrounding spaces. A rejected save restores the previous
+values and displays an error.
+
+Saved edits remain after refreshing. The availability dropdown also
+updates to show the employee's new name. Changing these details preserves
+their qualifications, availability, weekly-hour limit, and assignments.
 
 ### Set and update weekly-hour limits
 1. Find the employee in the table.

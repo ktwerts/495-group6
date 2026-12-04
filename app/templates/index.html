@@ -15,10 +15,84 @@
     </a>
   </div>
 {% elif g.user %}
-  <h2>My shifts</h2>
-  {# TODO(Lead Architect): show the logged-in employee's upcoming shifts. #}
-  <p class="muted">Coming soon.</p>
+<h2>My shifts</h2>
+<form id="my-shifts-form" class="form inline">
+  <label>Start <input id="my-shifts-start" type="date" required></label>
+  <label>Days
+    <select id="my-shifts-days">
+      <option value="7">7</option>
+      <option value="14">14</option>
+      <option value="31">31</option>
+    </select>
+  </label>
+  <button class="btn" type="submit">Show shifts</button>
+</form>
+
+<p id="my-shifts-status" role="status">Loading shifts…</p>
+<table id="my-shifts-table" hidden>
+  <thead>
+    <tr>
+      <th scope="col">Date</th>
+      <th scope="col">Time</th>
+      <th scope="col">Required qualification</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
 {% else %}
   <p><a class="btn" href="{{ url_for('auth.login_page') }}">Log in to get started</a></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if g.user and g.user['role'] == 'employee' %}
+<script>
+const shiftsForm = document.getElementById('my-shifts-form');
+const startInput = document.getElementById('my-shifts-start');
+const daysInput = document.getElementById('my-shifts-days');
+const shiftsStatus = document.getElementById('my-shifts-status');
+const shiftsTable = document.getElementById('my-shifts-table');
+const showButton = shiftsForm.querySelector('button');
+
+async function loadMyShifts() {
+  showButton.disabled = true;
+  shiftsTable.hidden = true;
+  shiftsStatus.textContent = 'Loading shifts…';
+
+  try {
+    const query = new URLSearchParams({
+      start: startInput.value,
+      days: daysInput.value,
+    });
+    const shifts = await api(`/api/my-shifts?${query}`);
+    const body = shiftsTable.tBodies[0];
+    body.replaceChildren();
+
+    for (const shift of shifts) {
+      const row = body.insertRow();
+      row.insertCell().textContent = shift.date;
+      row.insertCell().textContent = `${shift.start_time}–${shift.end_time}`;
+      row.insertCell().textContent = shift.required_qualification || '—';
+    }
+
+    shiftsStatus.textContent = shifts.length
+      ? `${shifts.length} assigned shifts.`
+      : 'No assigned shifts in this date range.';
+    shiftsTable.hidden = shifts.length === 0;
+  } catch (error) {
+    shiftsStatus.textContent = 'Unable to load your shifts.';
+    showError(error);
+  } finally {
+    showButton.disabled = false;
+  }
+}
+
+shiftsForm.addEventListener('submit', event => {
+  event.preventDefault();
+  loadMyShifts();
+});
+
+startInput.value = todayISO();
+loadMyShifts();
+</script>
 {% endif %}
 {% endblock %}

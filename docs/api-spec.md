@@ -67,6 +67,7 @@ All employee endpoints require manager access.
 | POST | `/api/employees` | `{name, position, qualifications?, max_weekly_hours?}` | `201` with the created employee |
 | PATCH | `/api/employees/{employee_id}/weekly-hours` | `{max_weekly_hours}` | `200` with `{id, max_weekly_hours}` |
 | PATCH | `/api/employees/{employee_id}/qualifications` | `{qualifications}` | `200` with `{id, qualifications}` |
+| PATCH | `/api/employees/{employee_id}/details` | `{name, position}` | `200` with `{id, name, position}` |
 | POST | `/api/employees/{employee_id}/availability` | `{day_of_week, start_time, end_time}` | `201` with the recorded slot |
 | DELETE | `/api/employees/{employee_id}/availability` | `{day_of_week, start_time, end_time}` | `204` |
 | POST | `/api/employees/{employee_id}/deactivate` | — | `200` with `{id, active}` where `active` is `0` |
@@ -108,6 +109,9 @@ employee starts with `active: 1` and `availability: []`.
 
 ### Edit employee details
 
+- **Name and position.** Supply both fields using the same validation as
+  creation. Qualifications, availability, the weekly-hour limit, and active
+  status are preserved.
 - **Weekly hours.** Supply `max_weekly_hours` using the same validation as
   creation. The API returns `409` if the new limit is below assigned hours
   in the current Monday–Sunday week or any future week. The response
@@ -170,6 +174,7 @@ access.
 | DELETE | `/api/absences/{absence_id}` | — | `200` with the removed absence |
 | GET | `/api/shifts/{shift_id}/recommendations` | Optional `limit`, from `1` to `50`, default `3` | `200` with an array of candidates |
 | POST | `/api/shifts/{shift_id}/recommendations/approve` | `{employee_id}` | `200` with the assigned shift |
+| GET | `/api/my-shifts` | Optional `start` date and `days`, from `1` to `31`, default `7` | `200` with the signed-in employee's assigned shifts |
 
 ### List shifts
 
@@ -260,6 +265,21 @@ scheduled staffing counts. Invalid input returns `400`, an unknown shift
 or employee returns `404`, and an ineligible employee or a shift that
 has closed returns `409`. Requesting recommendations for a shift that
 is no longer open also returns `409`.
+
+### View your own shifts
+
+`GET /api/my-shifts` requires the employee role. It returns assigned shifts
+for the employee record linked to the authenticated account. The server
+derives employee identity from the session. Supplying another employee ID
+does not change the results.
+
+`start` defaults to today. Results are ordered by date, start time, and
+shift ID. Each item contains `id`, `date`, `start_time`, `end_time`,
+`required_qualification`, `employee_id`, and `status`. An empty range
+returns `[]`.
+
+Invalid date ranges return `400`. Signed-out callers receive `401`. Managers
+and employee accounts without a linked employee record receive `403`.
 
 ## Forecasting
 

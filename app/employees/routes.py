@@ -83,6 +83,13 @@ def update_qualifications(employee_id: int):
     return jsonify(employee)
 
 
+@bp.patch("/api/employees/<int:employee_id>/details")
+@role_required("manager")
+def update_employee_details(employee_id: int):
+    data = require_json(request.get_json(silent=True))
+    return jsonify(service.update_employee_details(employee_id, data))
+
+
 @bp.post("/api/employees/<int:employee_id>/deactivate")
 @role_required("manager")
 def deactivate_employee(employee_id: int):
