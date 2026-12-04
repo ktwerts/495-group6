@@ -27,9 +27,22 @@ per minute per IP address and twenty per hour per submitted username.
 Your administrator may configure different limits. Wait for the applicable
 window to expire before trying again.
 
-Employee accounts have restricted access. The employee home page currently
-shows a **My shifts** placeholder; employee self-service scheduling remains
-in development.
+Employee accounts open **My shifts** on the home page. Each account must
+be linked to its employee record by an administrator.
+
+## View your assigned shifts
+
+1. Sign in with your individual employee account.
+2. On **My shifts**, choose a **Start** date.
+3. Select 7, 14, or 31 days, then **Show shifts**.
+4. Read the dates, times, and required qualifications in the table.
+
+The initial view starts today and covers seven days. Only your assigned
+shifts are displayed. If none match, the page shows
+**No assigned shifts in this date range**.
+
+If asked to link your employee record, contact your administrator.
+Employee accounts cannot view other employees' schedules or manage shifts.
 
 ## Manage employees
 

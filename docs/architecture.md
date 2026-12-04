@@ -27,12 +27,24 @@ flowchart LR
 | Module | Owns tables | Depends on | Functions other modules call |
 |--------|-------------|------------|------------------------------|
 | auth | `users` | — | `login_required`, `role_required`, `create_user` |
-| employees | _TODO_ | — | _TODO_ |
+| employees | `employees`, `availability` | — at the service layer | `list_employees()`, `get_employee()`, `get_availability()` |
 | scheduling | _TODO_ | employees | _TODO_ |
 | forecasting | `staffing_history` | scheduling (`count_scheduled_staff`) | None yet; exposes `forecast()` and `train_model()` to its own routes |
 
 Keep dependencies one-directional (forecasting → scheduling → employees) to avoid circular
 imports.
+
+### Employee lookup contract
+
+`employees.service.get_employee(employee_id)` returns one employee,
+including their ID, name, position, qualifications, weekly-hour limit,
+active status, and weekly availability. Qualifications and availability
+are returned as lists.
+
+The lookup includes inactive records so callers can retrieve retained
+employee information. An unknown ID raises the shared `NotFoundError`.
+Scheduling uses this service for individual lookups and checks eligibility
+before assignment.
 
 ## Key flows
 

@@ -191,6 +191,7 @@ qualification strings are matched.
 | DELETE | `/api/absences/{absence_id}` | M | — | Cancelled absence (200) | Implemented |
 | GET | `/api/shifts/{shift_id}/recommendations` | M | Optional `limit`, 1–50; default 3 | Eligible replacements (200) | Implemented |
 | POST | `/api/shifts/{shift_id}/recommendations/approve` | M | `{employee_id}` | Assigned shift (200) | Implemented |
+| GET | `/api/my-shifts` | Employee only | Optional `start=YYYY-MM-DD`, `days=1–31` | Own assigned shifts (200) | Implemented |
 
 `POST /api/absences` records a full-day absence for an existing employee. The date must use `YYYY-MM-DD` format. Recording the absence reopens all of that employee's assigned shifts on that date and clears their employee assignments in the same transaction. Subsequent assignment attempts for that employee on that date return `409`.
 
@@ -216,6 +217,19 @@ current eligibility. Successful approval assigns the employee and updates
 scheduled staffing counts. Unknown shifts or employees return `404`; invalid
 input returns `400`; ineligible assignments or a shift that is no longer open
 return `409`. Both endpoints require manager access.
+
+`GET /api/my-shifts` returns assigned shifts for the employee record linked
+to the authenticated account. The server derives employee identity from
+the session. Supplying another employee ID does not change the results.
+
+`start` defaults to today, and `days` defaults to 7. Results are ordered by
+date, start time, and shift ID. Each item contains `id`, `date`, `start_time`,
+`end_time`, `required_qualification`, `employee_id`, and `status`.
+An empty range returns `[]`.
+
+Invalid date ranges return `400`. Signed-out callers receive `401`.
+Managers and employee accounts without a linked employee record receive
+`403`.
 
 ### Shift object
 
