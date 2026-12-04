@@ -55,9 +55,15 @@ def list_shifts(start: str | None = None, end: str | None = None) -> list[dict]:
 
     query += " ORDER BY date, start_time, id"
 
-    rows = db.execute(query, parameters).fetchall()
+    shifts = [dict(row) for row in db.execute(query, parameters)]
+    employee_names = {
+        employee["id"]: employee["name"]
+        for employee in employees.list_employees(include_inactive=True)
+    }
+    for shift in shifts:
+        shift["employee_name"] = employee_names.get(shift["employee_id"])
 
-    return [dict(row) for row in rows]
+    return shifts
 
 
 def create_shift(data: dict) -> dict:
@@ -480,5 +486,33 @@ def validate_qualification_change(employee_id: int, qualifications: list[str]) -
     if violations:
         raise ConflictError(
             "Adjust the schedule before removing required qualifications",
+            violations,
+        )
+
+
+def validate_employee_deactivation(employee_id: int) -> None:
+    """Block deactivation while today's or future assigned shifts remain."""
+    rows = (
+        get_db()
+        .execute(
+            """
+        SELECT id, date, start_time, end_time
+        FROM shifts
+        WHERE employee_id = ? AND status = 'assigned' AND date >= ?
+        ORDER BY date, id
+        """,
+            (employee_id, date.today().isoformat()),
+        )
+        .fetchall()
+    )
+
+    if rows:
+        violations = [
+            f"Shift {row['id']} on {row['date']} "
+            f"from {row['start_time']} to {row['end_time']} is assigned."
+            for row in rows
+        ]
+        raise ConflictError(
+            "Reassign or unassign upcoming shifts before deactivating this employee",
             violations,
         )

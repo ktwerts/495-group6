@@ -18,6 +18,8 @@ bp = Blueprint("auth", __name__)
 def load_logged_in_user():
     user_id = session.get("user_id")
     g.user = service.get_user(user_id) if user_id is not None else None
+    if user_id is not None and g.user is None:
+        session.clear()
 
 
 @bp.get("/login")

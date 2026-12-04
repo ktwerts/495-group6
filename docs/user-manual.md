@@ -144,6 +144,28 @@ If removal would leave an assigned shift dated today or later uncovered,
 the request is rejected. The slot remains displayed, and the error
 identifies affected shifts. Adjust those assignments before retrying.
 
+### Deactivate an employee
+
+1. Open **Employees** and find the employee's row.
+2. Select **Deactivate** in the **Actions** column.
+3. Check the employee's name in the confirmation prompt and confirm.
+4. Look for the deactivation success message. The employee disappears
+   from the active employee table and the availability form's employee list.
+
+If the employee has assigned shifts dated today or later, deactivation is
+blocked and the message lists the affected shifts. Open **Schedule**, find
+each listed shift, and select **Unassign**. Assign another eligible employee
+where coverage is needed. Then return to **Employees** and try again.
+
+Deactivation preserves the employee's record and past assignments. To view
+a past assignment, open **Schedule**, set the date range with **Show from**
+and **to**, and select **Show**. The employee's name appears on their
+historical shifts. Inactive employees are unavailable for new assignments
+and replacement recommendations.
+
+Deactivation also prevents linked accounts from signing in. Existing
+sessions lose access on their next request.
+
 ### Resolve employee validation and scheduling conflicts
 | Message or situation | What to do |
 |----------------------|------------|
@@ -157,6 +179,7 @@ identifies affected shifts. Adjust those assignments before retrying.
 | Employee lacks a required qualification | Check that the recorded qualification matches the shift requirement. Names are compared without regard to capitalization. |
 | Employee already has an overlapping shift | Choose another employee or adjust the conflicting assignment. |
 | Employee has a reported absence | Choose another employee for that date. |
+| Reassign or unassign upcoming shifts before deactivating this employee | Resolve each listed shift dated today or later in **Schedule**, then retry **Deactivate**. |
 
 A rejected request displays an error message. Correct the reported issue
 before retrying. If the message is unclear, note the employee, action,

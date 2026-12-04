@@ -53,10 +53,6 @@ function isoDate(offsetDays) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function employeeName(id) {
-  return employees.find(e => e.id === id)?.name ?? '—';
-}
-
 function button(text, className, onClick) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -73,8 +69,8 @@ function assignControls(shift) {
     wrap.append(
       button('Unassign', 'btn small secondary', () => updateShift(shift, 'unassign')),
       button('Report absence', 'btn small secondary', async event => {
-        const confirmed = window.confirm(
-          `Record a full-day absence for ${employeeName(shift.employee_id)} on ${shift.date}?`
+          const confirmed = window.confirm(
+          `Record a full-day absence for ${shift.employee_name ?? '—'} on ${shift.date}?`
         );
         if (!confirmed) return;
 
@@ -162,7 +158,7 @@ function renderShifts(shifts) {
     row.insertCell().textContent = dayLabel.format(new Date(`${shift.date}T00:00`));
     row.insertCell().textContent = `${shift.start_time}–${shift.end_time}`;
     row.insertCell().textContent = shift.required_qualification ?? '—';
-    row.insertCell().textContent = employeeName(shift.employee_id);
+    row.insertCell().textContent = shift.employee_name ?? '—';
     const status = row.insertCell();
     status.textContent = shift.status;
     status.className = shift.status === 'open' ? 'bad' : shift.status === 'assigned' ? 'good' : 'muted';

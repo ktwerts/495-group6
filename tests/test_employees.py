@@ -608,3 +608,48 @@ def test_edit_employee_details_rejects_unknown_employee(manager):
     )
 
     assert response.status_code == 404
+
+
+def test_manager_can_deactivate_employee_without_deleting_record(app, manager):
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    response = manager.post(f"/api/employees/{employee_id}/deactivate")
+
+    assert response.status_code == 200
+    assert response.get_json() == {"id": employee_id, "active": 0}
+
+    employees = manager.get("/api/employees").get_json()
+    assert employee_id not in [employee["id"] for employee in employees]
+
+    with app.app_context():
+        saved = (
+            get_db()
+            .execute(
+                "SELECT name, active FROM employees WHERE id = ?",
+                (employee_id,),
+            )
+            .fetchone()
+        )
+        assert saved is not None
+        assert saved["name"] == "Taylor Brooks"
+        assert saved["active"] == 0
+
+
+def test_deactivate_employee_requires_manager(client, staff):
+    url = "/api/employees/1/deactivate"
+
+    assert staff.post(url).status_code == 403
+
+    staff.post("/api/auth/logout")
+    assert client.post(url).status_code == 401
+
+
+def test_deactivate_unknown_employee_returns_not_found(manager):
+    response = manager.post("/api/employees/999999/deactivate")
+
+    assert response.status_code == 404

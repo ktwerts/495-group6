@@ -1,8 +1,10 @@
 import time
 
+import pytest
+
 from app import create_app
 from app.db import get_db
-from tests.conftest import MANAGER
+from tests.conftest import MANAGER, STAFF
 
 
 def test_login_success_returns_role(client):
@@ -171,3 +173,43 @@ def test_new_app_starts_with_empty_login_counters(app, client):
 
     fresh = create_app("testing", {"DATABASE": app.config["DATABASE"]})
     assert fresh.test_client().post("/api/auth/login", json=MANAGER).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "already_signed_in",
+    [False, True],
+    ids=["new-login", "existing-session"],
+)
+def test_deactivated_employee_loses_access(app, manager, already_signed_in):
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Cook"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "UPDATE users SET employee_id = ? WHERE username = ?",
+            (employee_id, STAFF["username"]),
+        )
+        db.commit()
+
+    employee_client = app.test_client()
+    if already_signed_in:
+        assert employee_client.post("/api/auth/login", json=STAFF).status_code == 200
+        assert employee_client.get("/api/auth/me").status_code == 200
+
+    assert manager.post(f"/api/employees/{employee_id}/deactivate").status_code == 200
+
+    if already_signed_in:
+        assert employee_client.get("/api/auth/me").status_code == 401
+        with employee_client.session_transaction() as session:
+            assert "user_id" not in session
+    else:
+        response = employee_client.post("/api/auth/login", json=STAFF)
+        assert response.status_code == 401
+        assert response.get_json()["error"] == "Invalid username or password"
+
+    assert employee_client.get("/api/auth/me").status_code == 401

@@ -971,3 +971,83 @@ def test_my_shifts_rejects_invalid_date_range(app, staff, query):
 
     assert response.status_code == 400
     assert response.get_json()["error"]
+
+
+@pytest.mark.parametrize("days_ahead", [0, 7])
+def test_deactivation_rejects_employee_with_upcoming_assignment(manager, days_ahead):
+    day = date.today() + timedelta(days=days_ahead)
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Host"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    availability = manager.post(
+        f"/api/employees/{employee_id}/availability",
+        json={
+            "day_of_week": day.weekday(),
+            "start_time": "08:00",
+            "end_time": "18:00",
+        },
+    )
+    assert availability.status_code == 201
+
+    shift_id = create(
+        manager,
+        date=day.isoformat(),
+        required_qualification="",
+    )
+    assert assign(manager, shift_id, employee_id).status_code == 200
+
+    response = manager.post(f"/api/employees/{employee_id}/deactivate")
+
+    assert response.status_code == 409
+    assert response.get_json()["violations"]
+
+    employees = manager.get("/api/employees").get_json()
+    saved = next(employee for employee in employees if employee["id"] == employee_id)
+    assert saved["active"] == 1
+
+    shifts = manager.get("/api/shifts").get_json()
+    shift = next(item for item in shifts if item["id"] == shift_id)
+    assert shift["employee_id"] == employee_id
+    assert shift["status"] == "assigned"
+
+
+def test_deactivation_preserves_historical_assignment(manager):
+    day = date.today() - timedelta(days=7)
+    created = manager.post(
+        "/api/employees",
+        json={"name": "Taylor Brooks", "position": "Host"},
+    )
+    assert created.status_code == 201
+    employee_id = created.get_json()["id"]
+
+    availability = manager.post(
+        f"/api/employees/{employee_id}/availability",
+        json={
+            "day_of_week": day.weekday(),
+            "start_time": "08:00",
+            "end_time": "18:00",
+        },
+    )
+    assert availability.status_code == 201
+
+    shift_id = create(
+        manager,
+        date=day.isoformat(),
+        required_qualification="",
+    )
+    assert assign(manager, shift_id, employee_id).status_code == 200
+
+    response = manager.post(f"/api/employees/{employee_id}/deactivate")
+
+    assert response.status_code == 200
+    assert response.get_json()["active"] == 0
+
+    shifts = manager.get(f"/api/shifts?start={day.isoformat()}&end={day.isoformat()}").get_json()
+    shift = next(item for item in shifts if item["id"] == shift_id)
+    assert shift["employee_id"] == employee_id
+    assert shift["status"] == "assigned"
+    assert shift["employee_name"] == "Taylor Brooks"

@@ -36,12 +36,31 @@ def authenticate(username: str, password: str) -> sqlite3.Row | None:
     user = get_db().execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
     if user is None or not check_password_hash(user["password_hash"], password):
         return None
+    if get_user(user["id"]) is None:
+        return None
     return user
 
 
 def get_user(user_id: int) -> sqlite3.Row | None:
+    """Return a user whose linked employee record is active, if linked."""
     return (
         get_db()
-        .execute("SELECT id, username, role, employee_id FROM users WHERE id = ?", (user_id,))
+        .execute(
+            """
+            SELECT id, username, role, employee_id
+            FROM users
+            WHERE id = ?
+              AND (
+                  employee_id IS NULL
+                  OR EXISTS (
+                      SELECT 1
+                      FROM employees
+                      WHERE employees.id = users.employee_id
+                        AND employees.active = 1
+                  )
+              )
+            """,
+            (user_id,),
+        )
         .fetchone()
     )

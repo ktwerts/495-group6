@@ -162,6 +162,20 @@ def update_employee_details(employee_id: int, data: dict) -> dict:
     return {"id": employee_id, **fields}
 
 
+def deactivate_employee(employee_id: int) -> dict:
+    """Deactivate an employee while preserving their record."""
+    db = get_db()
+
+    result = db.execute(
+        "UPDATE employees SET active = 0 WHERE id = ?",
+        (employee_id,),
+    )
+    if result.rowcount == 0:
+        raise NotFoundError(f"Employee {employee_id} not found")
+
+    return {"id": employee_id, "active": 0}
+
+
 def update_weekly_hours(employee_id: int, data: dict) -> dict:
     """Update an employee's weekly-hour limit."""
     max_weekly_hours = validate_weekly_hours(data.get("max_weekly_hours"))
