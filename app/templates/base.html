@@ -24,7 +24,10 @@
     </nav>
   </header>
   <main class="container">
-    <div id="flash" class="flash" hidden></div>
+    <div id="flash">
+  <div id="flash-status" class="flash ok" role="status" aria-atomic="true"></div>
+  <div id="flash-error" class="flash error" role="alert" aria-atomic="true"></div>
+</div>
     {% block content %}{% endblock %}
   </main>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>

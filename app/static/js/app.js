@@ -39,12 +39,16 @@ function todayISO() {
 }
 
 function flash(text, kind) {
-  const el = document.getElementById('flash');
-  el.textContent = text;
-  el.className = `flash ${kind}`;
-  el.hidden = false;
+  const status = document.getElementById('flash-status');
+  const error = document.getElementById('flash-error');
   clearTimeout(flash.timer);
-  flash.timer = setTimeout(() => { el.hidden = true; }, 6000);
+  status.textContent = '';
+  error.textContent = '';
+
+  const target = kind === 'error' ? error : status;
+  flash.timer = setTimeout(() => {
+    target.textContent = text;
+  }, 50);
 }
 
 function showMessage(text) { flash(text, 'ok'); }
