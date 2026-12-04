@@ -204,6 +204,7 @@ current eligibility. Successful approval assigns the employee and updates
 scheduled staffing counts. Unknown shifts or employees return `404`; invalid
 input returns `400`; ineligible assignments or a shift that is no longer open
 return `409`. Both endpoints require manager access.
+
 `GET /api/my-shifts` returns assigned shifts for the employee record linked
 to the authenticated account. The server derives employee identity from
 the session. Supplying another employee ID does not change the results.

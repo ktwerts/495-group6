@@ -27,7 +27,7 @@ per minute per IP address and twenty per hour per submitted username.
 Your administrator may configure different limits. Wait for the applicable
 window to expire before trying again.
 
-EEmployee accounts open **My shifts** on the home page. Each account must
+Employee accounts open **My shifts** on the home page. Each account must
 be linked to its employee record by an administrator.
 
 ## View your assigned shifts
