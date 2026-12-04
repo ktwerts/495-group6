@@ -147,11 +147,18 @@ Deactivation preserves the employee record and past assignments.
 employees are ineligible for new assignments and replacement recommendations.
 Historical shift rows still include the employee's name in `GET /api/shifts`.
 
+Deactivation also blocks authentication for accounts linked to the inactive
+employee record. New login attempts return the generic `401` credentials
+error. Existing authenticated sessions are cleared on their next request,
+and protected endpoints return `401`.
+
 ## Scheduling
 
 _Owner: Lead Architect_
 
-All scheduling endpoints require manager access.
+Shift management, absence reporting, and replacement management require
+manager access. Employee self-service endpoints enforce employee-specific
+access.
 
 | Method | Path | Body or query | Success response |
 |---|---|---|---|

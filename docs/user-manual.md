@@ -135,6 +135,9 @@ and **to**, and select **Show**. The employee's name appears on their
 historical shifts. Inactive employees are unavailable for new assignments
 and replacement recommendations.
 
+Deactivation also prevents linked accounts from signing in. Existing
+sessions lose access on their next request.
+
 ### Resolve employee validation and scheduling conflicts
 | Message or situation | What to do |
 |----------------------|------------|
