@@ -64,6 +64,7 @@
       <th scope="col">Qualifications</th>
       <th scope="col">Availability</th>
       <th scope="col">Weekly limit</th>
+      <th scope="col">Actions</th>
     </tr>
   </thead>
   <tbody></tbody>
@@ -223,6 +224,50 @@ function addEmployeeRow(employee) {
   employeeTable.hidden = false;
   availabilityEmployee.add(new Option(employee.name, employee.id));
   availabilityButton.disabled = false;
+
+  const actionsCell = row.insertCell();
+  const deactivateButton = document.createElement('button');
+  deactivateButton.type = 'button';
+  deactivateButton.textContent = 'Deactivate';
+  deactivateButton.setAttribute(
+    'aria-label', `Deactivate ${employee.name}`
+  );
+  actionsCell.append(deactivateButton);
+
+  deactivateButton.addEventListener('click', async () => {
+    if (!window.confirm(
+      `Deactivate ${employee.name}? Their record and past assignments will be retained.`
+    )) return;
+
+    deactivateButton.disabled = true;
+    try {
+      await api(`/api/employees/${employee.id}/deactivate`, {
+        method: 'POST',
+      });
+
+      const option = Array.from(availabilityEmployee.options).find(
+        item => item.value === String(employee.id)
+      );
+      if (option) option.remove();
+
+      availabilityByEmployee.delete(String(employee.id));
+      row.remove();
+
+      if (employeeTable.tBodies[0].rows.length === 0) {
+        employeeTable.hidden = true;
+        employeeStatus.hidden = false;
+        employeeStatus.textContent = 'No active employees.';
+      }
+
+      availabilityButton.disabled = availabilityEmployee.options.length <= 1;
+      showMessage(`${employee.name} deactivated.`);
+      addButton.focus();
+    } catch (error) {
+      showError(error);
+    } finally {
+      deactivateButton.disabled = false;
+    }
+  });
 }
 
 api('/api/employees')
@@ -230,7 +275,6 @@ api('/api/employees')
     if (employees.length === 0) {
       employeeStatus.textContent = 'No active employees.';
     }
-
     employees.forEach(addEmployeeRow);
     addButton.disabled = false;
   })

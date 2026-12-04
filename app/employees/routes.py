@@ -83,5 +83,16 @@ def update_qualifications(employee_id: int):
     return jsonify(employee)
 
 
-# TODO(Interface Designer): get one employee, update details and deactivate are still
-# to build (see docs/api-spec.md). Use @role_required("manager") for manager-only routes.
+@bp.post("/api/employees/<int:employee_id>/deactivate")
+@role_required("manager")
+def deactivate_employee(employee_id: int):
+    db = get_db()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        scheduling.validate_employee_deactivation(employee_id)
+        employee = service.deactivate_employee(employee_id)
+
+    return jsonify(employee)
+
+
+# TODO(Interface Designer): Implement retrieval of a single employee if needed.

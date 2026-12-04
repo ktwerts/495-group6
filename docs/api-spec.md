@@ -2,143 +2,80 @@
 
 _Owner: Interface Designer_
 
-Every API route lives under `/api`, accepts and returns JSON, and uses session-cookie auth
-(log in first with `POST /api/auth/login`). Update this file **in the same PR** as any
-endpoint change, so teammates can code against it.
-
 ## Conventions
 
+ShiftWise AI uses session-cookie authentication. Sign in with
+`POST /api/auth/login` and include the session cookie on subsequent requests.
+Send JSON request bodies with `Content-Type: application/json`. A dash in an
+endpoint table indicates that the request does not need a body or query parameter.
+
 | Convention | Format |
-|------------|--------|
+|---|---|
 | Dates | `YYYY-MM-DD` |
-| Times | `HH:MM` (24-hour) |
-| Days of week | `0` = Monday … `6` = Sunday |
-| Errors | `{"error": "message"}`, plus `"violations": [...]` on 409 |
+| Times | `HH:MM` in 24-hour format |
+| Weekdays | `0` for Monday through `6` for Sunday |
+| Weekly scheduling limits | Monday through Sunday |
 
 | Status | Meaning |
-|--------|---------|
-| 200 / 201 | Success / created |
-| 400 | Invalid input |
-| 401 | Not logged in |
-| 403 | Logged in but wrong role |
-| 404 | Record not found |
-| 409 | Breaks a scheduling rule (see `violations`) |
-| 429 | Login rate limit exceeded |
-| 501 | Endpoint exists but isn't implemented yet (scaffold stub) |
+|---|---|
+| `200 OK` | Request succeeded |
+| `201 Created` | Record created |
+| `204 No Content` | Request succeeded with an empty response body |
+| `400 Bad Request` | Invalid input |
+| `401 Unauthorized` | Authentication required or login credentials rejected |
+| `403 Forbidden` | Signed-in user lacks the required role |
+| `404 Not Found` | Requested record does not exist |
+| `409 Conflict` | Request conflicts with a scheduling rule or existing record |
+| `429 Too Many Requests` | Login rate limit exceeded |
 
-**Role key:** M = manager only, A = any logged-in user, P = public
+API errors include an `error` message. Conflict responses include a
+`violations` array, which can be empty when the message describes the conflict.
 
-## Auth (implemented: use this section as the format example)
+Update this specification in the same pull request as any API contract change.
 
-| Method | Path | Role | Body | Returns |
-|--------|------|------|------|---------|
-| POST | `/api/auth/login` | P | `{username, password}` | `{id, username, role}` |
-| POST | `/api/auth/logout` | P | — | `{message}` |
-| GET | `/api/auth/me` | A | — | `{id, username, role, employee_id}` |
-| POST | `/api/auth/users` | M | `{username, password (8+ chars), role, employee_id?}` | user |
+## Authentication
 
-Login has two failed-attempt limits, both set in `app/config.py`:
+| Method | Path | Access | Body | Success response |
+|---|---|---|---|---|
+| POST | `/api/auth/login` | Public | `{username, password}` | `200` with `{id, username, role}` and a session cookie |
+| POST | `/api/auth/logout` | Public | — | `200` with `{message}` and the session cleared |
+| GET | `/api/auth/me` | Signed-in user | — | `200` with `{id, username, role, employee_id}` |
+| POST | `/api/auth/users` | Manager | `{username, password, role, employee_id?}` | `201` with `{id, username, role, employee_id}` |
 
-- `LOGIN_RATE_LIMIT` (default five per minute) per client IP.
-- `LOGIN_USERNAME_RATE_LIMIT` (default 20 per hour) per submitted username,
-  ignoring case and surrounding spaces, across all IPs.
+New user accounts require a unique username, a password of at least eight
+characters, and a role of `manager` or `employee`. `employee_id` is optional.
 
-Failures returning `401` consume both allowances; successful logins do not.
-Once either is exhausted, further login requests return `429` with a JSON
-`error` until the window expires. Clients sharing an IP share the IP allowance.
-The environment variables `SHIFTWISE_LOGIN_RATE_LIMIT` and
-`SHIFTWISE_LOGIN_USERNAME_RATE_LIMIT` override the limits, and
-`SHIFTWISE_RATELIMIT_ENABLED=0` turns limiting off.
+By default, login allows five failed attempts per minute per client IP and
+20 per hour per submitted username across all IPs. The username counter
+ignores case and surrounding whitespace. Only failed logins that return `401`
+count toward these limits. Further requests receive `429` when either limit
+is exhausted.
 
-Alpha uses in-memory counters within one server process. Counters reset
-when the process restarts. Multiple server processes require shared storage
-to enforce a consistent limit.
+Set `SHIFTWISE_LOGIN_RATE_LIMIT` and `SHIFTWISE_LOGIN_USERNAME_RATE_LIMIT`
+to override the limits. Set `SHIFTWISE_RATELIMIT_ENABLED=0` to disable them.
+Counters are stored in memory per server process and reset on restart.
 
-## Employees (Interface Designer)
+## Employees
 
-To create an employee, send `name` and `position` as nonblank strings.
-Leading and trailing whitespace is trimmed, and each field is limited to
-100 characters after trimming.
+_Owner: Interface Designer_
 
-`qualifications` is optional and defaults to `[]`. It accepts a list of
-qualification names or comma-separated text. Names are trimmed,
-lowercased, deduplicated, and sorted.
+All employee endpoints require manager access.
 
-`max_weekly_hours` is optional and defaults to 40. When supplied, it must
-be a finite JSON number greater than 0 and at most 168. Fractional hours
-are accepted. Booleans, strings, and null are rejected.
+| Method | Path | Body | Success response |
+|---|---|---|---|
+| GET | `/api/employees` | — | `200` with an array of active employees |
+| POST | `/api/employees` | `{name, position, qualifications?, max_weekly_hours?}` | `201` with the created employee |
+| PATCH | `/api/employees/{employee_id}/weekly-hours` | `{max_weekly_hours}` | `200` with `{id, max_weekly_hours}` |
+| PATCH | `/api/employees/{employee_id}/qualifications` | `{qualifications}` | `200` with `{id, qualifications}` |
+| POST | `/api/employees/{employee_id}/availability` | `{day_of_week, start_time, end_time}` | `201` with the recorded slot |
+| DELETE | `/api/employees/{employee_id}/availability` | `{day_of_week, start_time, end_time}` | `204` |
+| POST | `/api/employees/{employee_id}/deactivate` | — | `200` with `{id, active}` where `active` is `0` |
 
-A successful request returns `201` with `id`, `name`, `position`, `active`,
-`qualifications`, `max_weekly_hours`, and an empty `availability` array.
-Invalid input returns `400`, signed-out callers receive `401`, and
-signed-in employees receive `403`.
+### List and create employees
 
-Managers can update an existing employee's weekly limit using
-`PATCH /api/employees/{employee_id}/weekly-hours`. The field is required
-and uses the same validation as creation. Unknown employees return `404`.
-
-An update returns `409` if the proposed limit is below assigned hours in
-the current Monday–Sunday week or any future week. Managers must adjust
-the conflicting schedule first. Historical weeks do not prevent an update.
-Both creation and editing require manager access.
-
-| Method | Path | Role | Body / query | Returns | Status |
-|--------|------|------|--------------|---------|--------|
-| GET | `/api/employees` | M | — | List of active employees (200) | Implemented |
-| POST | `/api/employees` | M | JSON with `name` and `position` | Created employee (201) | Implemented |
-| POST | `/api/employees/{employee_id}/availability` | M | JSON with `day_of_week`, `start_time`, and `end_time` | Recorded slot (201) | Implemented |
-| PATCH | `/api/employees/{employee_id}/weekly-hours` | M | `{max_weekly_hours}` | `{id, max_weekly_hours}` (200) | Implemented |
-| DELETE | `/api/employees/{employee_id}/availability` | M | `{day_of_week, start_time, end_time}` | No content (204) | Implemented |
-| PATCH | `/api/employees/{employee_id}/qualifications` | M | `{qualifications}` | `{id, qualifications}` (200) | Implemented |
-
-To record a weekly availability slot, send `day_of_week` as an integer
-from `0` (Monday) to `6` (Sunday), with `start_time` and `end_time` in
-24-hour `HH:MM` format. The end time must be later than the start time
-on the same day. A successful request returns `201 Created` with the
-recorded slot. Invalid input returns `400`, an unknown employee returns `404`, and a slot that overlaps an existing slot for the same employee and weekday returns `409`. Back-to-back slots are allowed.
-
-Managers can remove an exact weekly availability slot using
-`DELETE /api/employees/{employee_id}/availability`. Send its weekday,
-start time, and end time in a JSON object, using the same validation as
-availability creation.
-
-Successful deletion returns `204` with no response body. Invalid input
-returns `400`. An unknown employee or missing slot returns `404`.
-
-Deletion returns `409` if the remaining availability would leave an
-assigned shift dated today or later uncovered. The response identifies
-the affected shifts, and the slot is preserved. Managers must adjust
-those assignments before removing the required availability.
-Managers can replace an employee's qualification list using
-`PATCH /api/employees/{employee_id}/qualifications`. The field is required
-and accepts a list or comma-separated text. An empty list or empty string
-clears qualifications when no protected assignment requires them.
-
-Removing a qualification required by an assigned shift dated today or later
-returns `409`, identifying affected shifts. Managers must adjust those
-assignments first. Rejected edits preserve the saved qualifications.
-
-Missing, null, or unsupported qualification values return `400`. Unknown
-employees return `404`. Editing requires manager access.
-
-**Response for `GET /api/employees`**
-
-A successful request returns `200 OK` and a JSON array of active employees.
-If there are no active employees, it returns `[]`. A caller who is signed out
-receives `401`. A signed-in employee receives `403`.
-
-| Field | Type | Meaning |
-|-------|------|---------|
-| `id` | Integer | Unique employee ID |
-| `name` | String | Employee's display name |
-| `position` | String | Employee's job title |
-| `active` | Integer | `1` if the employee is active |
-| `qualifications` | Array of strings | Qualifications used to match shift requirements |
-| `max_weekly_hours` | Number | Maximum hours the employee can be scheduled per week |
-| `availability` | Array of objects | Recurring weekly availability slots |
-
-Each availability slot contains `day_of_week` (integer, 0 for Monday through
-6 for Sunday), `start_time` (string, `HH:MM`), and `end_time` (string, `HH:MM`).
+`GET /api/employees` returns active employees ordered by ID. It returns `[]`
+when there are no active employees. Each employee includes their recurring
+weekly availability.
 
 ```json
 [
@@ -146,9 +83,9 @@ Each availability slot contains `day_of_week` (integer, 0 for Monday through
     "id": 1,
     "name": "Sam Rivera",
     "position": "Cook",
-    "active": 1,
     "qualifications": ["food safety"],
     "max_weekly_hours": 32,
+    "active": 1,
     "availability": [
       {
         "day_of_week": 0,
@@ -160,95 +97,120 @@ Each availability slot contains `day_of_week` (integer, 0 for Monday through
 ]
 ```
 
-Proposed scheduling behavior: `availability: []` means the employee has no
-recorded availability and is ineligible for automatic replacement recommendations.
+`POST /api/employees` requires nonblank `name` and `position` strings. Each
+field is trimmed and limited to 100 characters. `qualifications` accepts a
+list of qualification names or comma-separated text. The API trims,
+lowercases, deduplicates, and sorts the names. The default is `[]`.
 
-For review with Scheduling: confirm the empty-availability rule and how
-qualification strings are matched.
+`max_weekly_hours` defaults to `40`. Supply a finite JSON number greater
+than `0` and at most `168`. Fractional hours are accepted. The created
+employee starts with `active: 1` and `availability: []`.
 
-## Scheduling (Lead Architect)
+### Edit employee details
 
-| Method | Path | Role | Body / query | Returns | Status |
-|--------|------|------|--------------|---------|--------|
-| GET | `/api/shifts?start=YYYY-MM-DD&end=YYYY-MM-DD` | M | `start` and `end` optional, inclusive | List of shifts, ordered by date and start time | Implemented (200) |
-| POST | `/api/shifts` | M | `{date, start_time, end_time, required_qualification?}` | Created open shift | Implemented (201) |
-| POST | `/api/shifts/{shift_id}/assign` | M | `{employee_id}` | Assigned shift | Implemented (200) |
-| POST | `/api/shifts/{shift_id}/unassign` | M | — | Reopened shift | Implemented (200) |
-| POST | `/api/absences` | M | `{employee_id, date, reason?}` | Recorded absence (201) | Implemented |
-| DELETE | `/api/absences/{absence_id}` | M | — | Cancelled absence (200) | Implemented |
-| GET | `/api/shifts/{shift_id}/recommendations` | M | Optional `limit`, 1–50; default 3 | Eligible replacements (200) | Implemented |
-| POST | `/api/shifts/{shift_id}/recommendations/approve` | M | `{employee_id}` | Assigned shift (200) | Implemented |
+- **Weekly hours.** Supply `max_weekly_hours` using the same validation as
+  creation. The API returns `409` if the new limit is below assigned hours
+  in the current Monday–Sunday week or any future week. The response
+  identifies the first conflicting week.
+- **Qualifications.** Supply the complete replacement list as an array or
+  comma-separated text. Use `[]` or `""` to clear it. A missing or `null`
+  value returns `400`. Removing a qualification required by an assigned
+  shift dated today or later returns `409`.
+- **Add availability.** Supply a weekday integer and start and end times on
+  the same day. The end time must be later than the start time. Overlapping
+  slots for the same weekday return `409`. Back-to-back slots are allowed.
+- **Remove availability.** Supply the exact weekday, start time, and end
+  time of the saved slot. A missing slot returns `404`. The API returns `409`
+  if removing the slot would leave an assigned shift dated today or later
+  without a remaining slot that covers the entire shift.
 
-`POST /api/absences` records a full-day absence for an existing employee. The date must use `YYYY-MM-DD` format. Recording the absence reopens all of that employee's assigned shifts on that date and clears their employee assignments in the same transaction. Subsequent assignment attempts for that employee on that date return `409`.
+For these edits, invalid input returns `400` and an unknown employee returns
+`404`. When an edit conflicts with existing assignments, adjust the
+affected schedule before retrying. A rejected edit preserves the saved data.
 
-`reason` is optional text of at most 200 characters; it is trimmed, and blank means none.
-A successful request returns `201` with `{id, employee_id, date, reason}`.
-Invalid input returns `400`, an unknown employee returns `404`, a second absence
-for the same employee and date returns `409`, and access requires a signed-in
-manager (`401` or `403` otherwise).
+### Deactivate an employee
 
-`DELETE /api/absences/{absence_id}` removes a mistaken absence and returns it, so
-the employee is eligible again that day. Shifts the absence reopened stay open
-until a manager reassigns them. An unknown ID returns `404`.
-
-Replacement recommendations require an open shift. Candidates must be active,
-qualified, available for the entire shift, free of overlapping assignments and
-reported absences, and within their weekly-hour limit. Results contain
-`employee_id`, `name`, and `scheduled_hours`, ordered by scheduled weekly hours
-and then employee ID. If nobody qualifies, the endpoint returns `[]`.
-Retrieving recommendations does not assign anyone.
-
-Approval requires a manager's explicit request and rechecks the employee's
-current eligibility. Successful approval assigns the employee and updates
-scheduled staffing counts. Unknown shifts or employees return `404`; invalid
-input returns `400`; ineligible assignments or a shift that is no longer open
-return `409`. Both endpoints require manager access.
-
-### Shift object
-
-Example response:
+Send `POST /api/employees/{employee_id}/deactivate` with an empty request body.
+A successful response looks like this.
 
 ```json
-{
-  "id": 1,
-  "date": "2026-11-17",
-  "start_time": "09:00",
-  "end_time": "17:00",
-  "required_qualification": "Cashier",
-  "employee_id": null,
-  "status": "open"
-}
+{"id": 1, "active": 0}
 ```
 
-### Creating a shift
+An assigned shift dated today or later blocks deactivation. The API returns
+`409` and lists the affected shifts in `violations`. The employee remains
+active until a manager reassigns or unassigns those shifts and retries.
+An unknown employee ID returns `404`.
 
-Managers can create a shift by sending a JSON object to
-`POST /api/shifts`.
+Deactivation preserves the employee record and past assignments.
+`GET /api/employees` excludes the employee after deactivation. Inactive
+employees are ineligible for new assignments and replacement recommendations.
+Historical shift rows still include the employee's name in `GET /api/shifts`.
 
-Required fields:
-- `date`: Date in YYYY-MM-DD format.
-- `start_time`: Start time in 24-hour format.
-- `end_time`: End time in 24-hour format.
+## Scheduling
 
-Optional:
-- `required_qualification`: Qualification required for the shift. Leave it out (or blank)
-  for a shift anyone available can work. Matching ignores case.
+_Owner: Lead Architect_
 
-The API validates the required fields and ensures the end time
-comes after the start time.
+All scheduling endpoints require manager access.
 
-Successful creation returns HTTP 201 with the new shift.
-New shifts are initially open and have no assigned employee. Sending `employee_id` here
-returns 400; assign the shift with the endpoint below instead.
+| Method | Path | Body or query | Success response |
+|---|---|---|---|
+| GET | `/api/shifts` | Optional `start` and `end` dates | `200` with an array of shift rows |
+| POST | `/api/shifts` | `{date, start_time, end_time, required_qualification?}` | `201` with the created shift |
+| POST | `/api/shifts/{shift_id}/assign` | `{employee_id}` | `200` with the assigned shift |
+| POST | `/api/shifts/{shift_id}/unassign` | — | `200` with the reopened shift |
+| POST | `/api/absences` | `{employee_id, date, reason?}` | `201` with the recorded absence |
+| DELETE | `/api/absences/{absence_id}` | — | `200` with the removed absence |
+| GET | `/api/shifts/{shift_id}/recommendations` | Optional `limit`, from `1` to `50`, default `3` | `200` with an array of candidates |
+| POST | `/api/shifts/{shift_id}/recommendations/approve` | `{employee_id}` | `200` with the assigned shift |
 
-### Assigning a shift
+### List shifts
 
-`POST /api/shifts/{shift_id}/assign` with `{"employee_id": 1}` runs the scheduling
-constraints below. If the employee can work the shift, it returns 200 with the shift,
-`employee_id` set and `status: "assigned"`. Assigned shifts are what
-`count_scheduled_staff()` counts for the forecast.
+`start` and `end` are inclusive and can be supplied independently. The API
+returns `400` for an invalid date or a start date after the end date.
+Results are ordered by date, start time, and shift ID.
 
-If any rule is broken, nothing changes and it returns 409:
+Each list item includes `employee_name`, which is the current display name
+of the assigned employee, including on historical shifts assigned to
+deactivated employees. The value is `null` when there is no matching employee
+record. This field belongs to the `GET /api/shifts` response. Shift creation,
+assignment, unassignment, and replacement approval return the stored shift fields.
+
+```json
+[
+  {
+    "id": 12,
+    "date": "2026-11-17",
+    "start_time": "09:00",
+    "end_time": "17:00",
+    "required_qualification": "food safety",
+    "employee_id": 1,
+    "employee_name": "Sam Rivera",
+    "status": "assigned"
+  }
+]
+```
+
+### Create, assign, and unassign shifts
+
+Create a shift with its date, start time, and end time. The end time must
+be later than the start time. Omit `required_qualification` or send a blank
+value to create a shift with no qualification requirement. A new shift has
+`status: "open"` and `employee_id: null`. Supplying a non-null `employee_id`
+during creation returns `400`.
+
+Assign an employee with `POST /api/shifts/{shift_id}/assign`. A successful
+assignment sets the employee ID and `status: "assigned"`. Eligibility requires
+an active employee who meets all of these conditions.
+
+- Holds the required qualification, matched without regard to case.
+- Has a recorded availability slot covering the entire shift.
+- Has no overlapping assignment or reported absence on the shift date.
+- Stays within the weekly-hour limit after adding the shift to their other
+  assigned shifts that week.
+
+Invalid input returns `400`. An unknown shift or employee returns `404`.
+A cancelled shift or an ineligible assignment returns `409`.
 
 ```json
 {
@@ -257,72 +219,98 @@ If any rule is broken, nothing changes and it returns 409:
 }
 ```
 
-`POST /api/shifts/{shift_id}/unassign` removes the employee and sets the shift back to
-`open`. Both return 404 for an unknown shift or employee, and 409 for a cancelled shift.
+Unassigning clears `employee_id` and sets `status: "open"`. An unknown shift
+returns `404`, and a cancelled shift returns `409`.
 
-### Error responses
+### Report and cancel absences
 
-- 400: Missing fields, invalid dates or times, invalid JSON, a `start` filter after `end`,
-  or a missing or invalid `employee_id`.
-- 404: Unknown shift or employee.
-- 409: The assignment breaks a scheduling rule (see `violations`).
-- 401: User is not logged in.
-- 403: User does not have manager permissions.
+`POST /api/absences` records a full-day absence for an existing employee.
+In the same transaction, it reopens that employee's assigned shifts for
+the date and clears their employee IDs. Later attempts to assign that
+employee to a shift on that date return `409`.
 
-### Scheduling constraints
+The optional `reason` is trimmed and limited to 200 characters. A blank
+or omitted reason is stored as `null`. Both absence endpoints return
+`{id, employee_id, date, reason}` on success. Invalid input returns `400`,
+an unknown employee or absence returns `404`, and a duplicate absence for
+the same employee and date returns `409`.
 
-Assignment validation checks:
-- Employee is active.
-- Employee has the required qualification.
-- Employee is available for the entire shift.
-- Employee does not have an overlapping shift.
-- Employee has no reported absence on the shift date.
-- The shift doesn't take the employee past `max_weekly_hours` for that Monday-Sunday week
-  (counting their other assigned shifts).
+Cancelling an absence removes it from eligibility checks. Shifts reopened
+by the absence stay open until a manager assigns them.
 
-The assignment and replacement recommendation features
-are not yet fully implemented.
+### Recommend and approve replacements
 
-## Forecasting (Integration Lead)
+Recommendations are available for open shifts. The API applies the same
+eligibility rules as manual assignment and returns up to `limit` candidates.
+Each candidate includes `employee_id`, `name`, and `scheduled_hours` for
+the shift's Monday–Sunday week. Results are ordered by scheduled hours,
+then employee ID. If nobody qualifies, the response is `[]`.
 
-| Method | Path | Role | Body / query | Returns | Status |
-|--------|------|------|--------------|---------|--------|
-| GET | `/api/forecast?start=YYYY-MM-DD&days=7` | M | `days` 1–31 (default 7, max set by `FORECAST_MAX_DAYS`); `start` defaults to today | Forecast (200) | Implemented |
-| POST | `/api/forecast/train` | M | — | Model metrics (200) | Implemented |
+To assign a replacement, send the selected `employee_id` to the approval
+endpoint. Approval rechecks that the shift is open and the employee is
+still eligible. A successful approval assigns the employee and updates
+scheduled staffing counts. Invalid input returns `400`, an unknown shift
+or employee returns `404`, and an ineligible employee or a shift that
+has closed returns `409`. Requesting recommendations for a shift that
+is no longer open also returns `409`.
 
-`GET /api/forecast` trains a model automatically the first time, and again whenever the
-staffing history changes. Otherwise it reuses the saved model.
+## Forecasting
+
+_Owner: Integration Lead_
+
+Both forecast endpoints require manager access.
+
+| Method | Path | Body or query | Success response |
+|---|---|---|---|
+| GET | `/api/forecast` | Optional `start` and `days` | `200` with `{method, metrics, days}` |
+| POST | `/api/forecast/train` | — | `200` with model metrics |
+
+`start` defaults to today. `days` defaults to `7` and accepts values from
+`1` through `FORECAST_MAX_DAYS`, which defaults to `31`. The forecast
+trains a model automatically when the cached or saved model cannot be reused.
+`POST /api/forecast/train` retrains on the available staffing history.
+
+`method` is `random_forest` or `weekday_average`. The weekday-average
+fallback is used when the history is below `SHIFTWISE_FORECAST_MIN_HISTORY`,
+which defaults to 28 days. Its metrics include `method` and `history_days`.
 
 ```json
 {
   "method": "random_forest",
   "metrics": {
-    "method": "random_forest", "history_days": 180, "test_days": 36, "test_from": "2026-10-11",
-    "mae": 0.518, "baseline_mae": 0.664, "beats_baseline": true
+    "method": "random_forest",
+    "history_days": 180,
+    "test_days": 36,
+    "test_from": "2026-10-11",
+    "mae": 0.518,
+    "baseline_mae": 0.664,
+    "beats_baseline": true
   },
   "days": [
     {
-      "date": "2026-12-07", "expected_workload": 58.4,
-      "predicted_staff_needed": 4, "scheduled_staff": 2, "gap": 2
+      "date": "2026-12-07",
+      "expected_workload": 58.4,
+      "predicted_staff_needed": 4,
+      "scheduled_staff": 2,
+      "gap": 2
     }
   ]
 }
 ```
 
-| Field | Meaning |
-|-------|---------|
-| `method` | `random_forest`, or `weekday_average` with under 28 days of history (`SHIFTWISE_FORECAST_MIN_HISTORY`) |
-| `metrics` | Same object `POST /api/forecast/train` returns. The fallback includes only `method` and `history_days` |
+| Day field | Meaning |
+|---|---|
+| `date` | Forecast date |
 | `expected_workload` | Average historical workload for that weekday |
-| `predicted_staff_needed` | Whole number of staff, minimum 1, rounded up |
-| `scheduled_staff` | Distinct employees scheduled that day, from `count_scheduled_staff()`; `null` until scheduling can report counts |
-| `gap` | `predicted_staff_needed - scheduled_staff`; positive means understaffed; `null` when `scheduled_staff` is |
+| `predicted_staff_needed` | Predicted staffing rounded up to a whole number, with a minimum of `1` |
+| `scheduled_staff` | Number of distinct employees with assigned shifts on that date |
+| `gap` | Predicted staff needed minus scheduled staff. A positive value indicates understaffing. |
 
-Errors: `400` for no staffing history (run `flask seed`), invalid history data, or a bad
-`days`/`start` value. Signed-out callers get `401`, and employees get `403`.
+If scheduling cannot supply counts, `scheduled_staff` and `gap` are
+`null`. Invalid query parameters, missing staffing history, or invalid
+history data return `400`.
 
-## Other
+## Health check
 
-| Method | Path | Notes |
-|--------|------|-------|
-| GET | `/health` | `{"status": "ok"}`, used by the CI build check |
+`GET /health` is public and returns `200` with `{"status": "ok"}`.
+The CI build check uses this endpoint.
