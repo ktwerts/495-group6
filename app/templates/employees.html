@@ -228,6 +228,7 @@ function addEmployeeRow(employee) {
   const actionsCell = row.insertCell();
   const deactivateButton = document.createElement('button');
   deactivateButton.type = 'button';
+  deactivateButton.dataset.action = 'deactivate';
   deactivateButton.textContent = 'Deactivate';
   deactivateButton.setAttribute(
     'aria-label', `Deactivate ${employee.name}`
