@@ -5,10 +5,28 @@ import sqlite3
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.db import get_db
-from app.errors import ValidationError
+from app.employees import service as employees
+from app.errors import NotFoundError, ValidationError
+from app.validation import parse_int
 
 ROLES = ("manager", "employee")
 MIN_PASSWORD_LENGTH = 8
+MAX_EMPLOYEE_ID = 2**63 - 1  # largest integer SQLite can store
+
+
+def _validate_employee_link(value) -> int:
+    """Return the id of an active employee, or raise ValidationError.
+
+    Accounts linked to a missing or inactive employee can never log in.
+    """
+    employee_id = parse_int(value, "employee_id", minimum=1, maximum=MAX_EMPLOYEE_ID)
+    try:
+        employee = employees.get_employee(employee_id)
+    except NotFoundError as exc:
+        raise ValidationError(f"Employee {employee_id} does not exist") from exc
+    if not employee["active"]:
+        raise ValidationError(f"Employee {employee_id} is inactive")
+    return employee_id
 
 
 def create_user(username: str, password: str, role: str, employee_id: int | None = None) -> dict:
@@ -19,6 +37,8 @@ def create_user(username: str, password: str, role: str, employee_id: int | None
         raise ValidationError(f"role must be one of: {', '.join(ROLES)}")
     if len(password or "") < MIN_PASSWORD_LENGTH:
         raise ValidationError(f"password must be at least {MIN_PASSWORD_LENGTH} characters")
+    if employee_id is not None:
+        employee_id = _validate_employee_link(employee_id)
 
     db = get_db()
     try:
@@ -28,7 +48,7 @@ def create_user(username: str, password: str, role: str, employee_id: int | None
         )
         db.commit()
     except sqlite3.IntegrityError as exc:
-        raise ValidationError("username already exists or employee_id is invalid") from exc
+        raise ValidationError("username already exists") from exc
     return {"id": cur.lastrowid, "username": username, "role": role, "employee_id": employee_id}
 
 

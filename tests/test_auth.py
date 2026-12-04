@@ -79,6 +79,57 @@ def test_manager_can_create_user_with_validation(manager):
     assert dup.status_code == 400
 
 
+def test_account_linked_to_active_employee_can_log_in(app, manager):
+    created = manager.post("/api/employees", json={"name": "Taylor Brooks", "position": "Cook"})
+    employee_id = created.get_json()["id"]
+    account = {"username": "taylor", "password": "long-enough"}
+
+    response = manager.post(
+        "/api/auth/users", json={**account, "role": "employee", "employee_id": employee_id}
+    )
+
+    assert response.status_code == 201
+    assert response.get_json()["employee_id"] == employee_id
+    assert app.test_client().post("/api/auth/login", json=account).status_code == 200
+
+
+@pytest.mark.parametrize("employee_id", [9999, 0, "abc", "", [1], 10**30])
+def test_create_user_rejects_invalid_employee(app, manager, employee_id):
+    response = manager.post(
+        "/api/auth/users",
+        json={
+            "username": "ghost",
+            "password": "long-enough",
+            "role": "employee",
+            "employee_id": employee_id,
+        },
+    )
+
+    assert response.status_code == 400
+    with app.app_context():
+        saved = get_db().execute("SELECT 1 FROM users WHERE username = 'ghost'").fetchone()
+    assert saved is None
+
+
+def test_create_user_rejects_inactive_employee(manager):
+    created = manager.post("/api/employees", json={"name": "Taylor Brooks", "position": "Cook"})
+    employee_id = created.get_json()["id"]
+    assert manager.post(f"/api/employees/{employee_id}/deactivate").status_code == 200
+
+    response = manager.post(
+        "/api/auth/users",
+        json={
+            "username": "taylor",
+            "password": "long-enough",
+            "role": "employee",
+            "employee_id": employee_id,
+        },
+    )
+
+    assert response.status_code == 400
+    assert "inactive" in response.get_json()["error"]
+
+
 def test_login_rate_limit_expires(client, monkeypatch):
     now = time.time()
     monkeypatch.setattr(time, "time", lambda: now)
