@@ -182,6 +182,10 @@ function addEmployeeRow(employee) {
       renderAvailability(availability);
       qualificationsInput.setAttribute('aria-label', `Qualifications for ${updated.name}`);
       hoursInput.setAttribute('aria-label', `Maximum weekly hours for ${updated.name}`);
+      const deactivateButton = row.querySelector('[data-action="deactivate"]');
+      if (deactivateButton) {
+        deactivateButton.setAttribute('aria-label', `Deactivate ${updated.name}`);
+      }
       showMessage('Employee details saved.');
     } catch (error) {
       nameInput.value = employee.name;
