@@ -1,10 +1,12 @@
 """Scheduling HTTP routes. Keep these thin: parse the request, call service, return JSON."""
 
-from flask import Blueprint, jsonify, render_template, request
+from datetime import date
+
+from flask import Blueprint, abort, g, jsonify, render_template, request
 
 from app.auth.decorators import role_required
 from app.scheduling import service
-from app.validation import parse_int, require_json
+from app.validation import parse_date, parse_int, require_json
 
 bp = Blueprint("scheduling", __name__)
 
@@ -70,3 +72,16 @@ def approve_replacement(shift_id: int):
     data = require_json(request.get_json(silent=True))
     employee_id = parse_int(data.get("employee_id"), "employee_id", minimum=1)
     return jsonify(service.approve_replacement(shift_id, employee_id))
+
+
+@bp.get("/api/my-shifts")
+@role_required("employee")
+def my_shifts():
+    employee_id = g.user["employee_id"]
+    if employee_id is None:
+        abort(403, description="Ask your administrator to link your employee record")
+
+    start_arg = request.args.get("start")
+    start = parse_date(start_arg, "start") if start_arg is not None else date.today()
+    days = parse_int(request.args.get("days", 7), "days", minimum=1, maximum=31)
+    return jsonify(service.list_employee_shifts(employee_id, start, days))
