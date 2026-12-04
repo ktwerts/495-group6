@@ -13,7 +13,7 @@ Tips:
 - Delete each `raise NotImplementedError` as you implement the function.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from app.db import get_db
 from app.employees import service as employees
@@ -168,6 +168,27 @@ def assign_shift(shift_id: int, employee_id: int) -> dict:
     )
     db.commit()
     return _get_shift(shift_id)
+
+
+def list_employee_shifts(employee_id: int, start: date, days: int) -> list[dict]:
+    """Return one employee's assigned shifts within a bounded date range."""
+    try:
+        end = start + timedelta(days=days - 1)
+    except OverflowError:
+        raise ValidationError("Requested date range exceeds supported dates") from None
+
+    rows = get_db().execute(
+        """
+        SELECT id, date, start_time, end_time,
+               required_qualification, employee_id, status
+        FROM shifts
+        WHERE employee_id = ? AND status = 'assigned'
+          AND date BETWEEN ? AND ?
+        ORDER BY date, start_time, id
+        """,
+        (employee_id, start.isoformat(), end.isoformat()),
+    )
+    return [dict(row) for row in rows]
 
 
 def unassign_shift(shift_id: int) -> dict:
