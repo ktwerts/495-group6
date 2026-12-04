@@ -90,6 +90,7 @@ Both creation and editing require manager access.
 | PATCH | `/api/employees/{employee_id}/weekly-hours` | M | `{max_weekly_hours}` | `{id, max_weekly_hours}` (200) | Implemented |
 | DELETE | `/api/employees/{employee_id}/availability` | M | `{day_of_week, start_time, end_time}` | No content (204) | Implemented |
 | PATCH | `/api/employees/{employee_id}/qualifications` | M | `{qualifications}` | `{id, qualifications}` (200) | Implemented |
+| PATCH | `/api/employees/{employee_id}/details` | M | `{name, position}` | `{id, name, position}` (200) | Implemented |
 
 To record a weekly availability slot, send `day_of_week` as an integer
 from `0` (Monday) to `6` (Sunday), with `start_time` and `end_time` in
@@ -118,6 +119,16 @@ Removing a qualification required by an assigned shift dated today or later
 returns `409`, identifying affected shifts. Managers must adjust those
 assignments first. Rejected edits preserve the saved qualifications.
 
+Managers can update an employee's name and position using
+`PATCH /api/employees/{employee_id}/details`. Both fields are required
+and must be nonblank strings of at most 100 characters after trimming
+leading and trailing whitespace.
+
+A successful update returns `200` with the employee ID and normalized
+name and position. Qualifications, availability, weekly-hour limits, and
+active status are preserved. Invalid input returns `400`, and an unknown
+employee returns `404`. Access requires a signed-in manager.
+
 Missing, null, or unsupported qualification values return `400`. Unknown
 employees return `404`. Editing requires manager access.
 
@@ -126,6 +137,7 @@ employees return `404`. Editing requires manager access.
 A successful request returns `200 OK` and a JSON array of active employees.
 If there are no active employees, it returns `[]`. A caller who is signed out
 receives `401`. A signed-in employee receives `403`.
+
 
 | Field | Type | Meaning |
 |-------|------|---------|

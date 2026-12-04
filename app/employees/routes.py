@@ -83,5 +83,12 @@ def update_qualifications(employee_id: int):
     return jsonify(employee)
 
 
+@bp.patch("/api/employees/<int:employee_id>/details")
+@role_required("manager")
+def update_employee_details(employee_id: int):
+    data = require_json(request.get_json(silent=True))
+    return jsonify(service.update_employee_details(employee_id, data))
+
+
 # TODO(Interface Designer): get one employee, update details and deactivate are still
 # to build (see docs/api-spec.md). Use @role_required("manager") for manager-only routes.
