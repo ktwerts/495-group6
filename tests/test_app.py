@@ -25,6 +25,19 @@ def test_manager_pages_render(manager):
         assert manager.get(path).status_code == 200, path
 
 
+def test_manager_sidebar_marks_current_page(manager):
+    html = manager.get("/schedule").get_data(as_text=True)
+    assert html.count('aria-current="page"') == 1
+    assert 'href="/schedule" title="Schedule" aria-current="page"' in html
+
+
+def test_employee_layout_has_no_manager_links(staff):
+    html = staff.get("/").get_data(as_text=True)
+    assert 'id="logout-btn"' in html
+    for path in ("/employees", "/schedule", "/forecast"):
+        assert f'href="{path}"' not in html
+
+
 def test_pages_redirect_to_login_when_logged_out(client):
     res = client.get("/schedule")
     assert res.status_code == 302

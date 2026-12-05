@@ -62,3 +62,21 @@ document.getElementById('logout-btn')?.addEventListener('click', async () => {
   await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
   window.location.href = '/login';
 });
+
+// Manager sidebar: icons only by default, and the choice is remembered between pages.
+const sidebarToggle = document.getElementById('sidebar-toggle');
+
+function setSidebar(expanded) {
+  document.getElementById('sidebar').classList.toggle('expanded', expanded);
+  sidebarToggle.setAttribute('aria-expanded', expanded);
+  sidebarToggle.querySelector('.icon').textContent = expanded ? 'left_panel_close' : 'left_panel_open';
+}
+
+if (sidebarToggle) {
+  setSidebar(localStorage.getItem('sidebar') === 'expanded');
+  sidebarToggle.addEventListener('click', () => {
+    const expanded = sidebarToggle.getAttribute('aria-expanded') !== 'true';
+    localStorage.setItem('sidebar', expanded ? 'expanded' : 'collapsed');
+    setSidebar(expanded);
+  });
+}
