@@ -215,3 +215,10 @@ def test_forecast_page_is_manager_only(client, staff):
     assert staff.get("/forecast").status_code == 403
     staff.post("/api/auth/logout")
     assert client.get("/forecast").status_code == 302
+
+
+def test_forecast_rejects_range_past_last_supported_date(manager):
+    response = manager.get("/api/forecast?start=9999-12-31&days=7")
+
+    assert response.status_code == 400
+    assert "date range" in response.get_json()["error"]

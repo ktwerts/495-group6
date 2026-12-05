@@ -1,13 +1,20 @@
 """Input parsing helpers shared by every module."""
 
+import json
 from datetime import date, datetime
 
 from app.errors import ValidationError
+
+MAX_DB_INTEGER = 2**63 - 1  # largest integer SQLite can store
 
 
 def require_json(payload) -> dict:
     if not isinstance(payload, dict):
         raise ValidationError("Request body must be a JSON object")
+    try:
+        json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValidationError("Request body contains invalid text") from exc
     return payload
 
 
@@ -44,13 +51,17 @@ def parse_positive_number(value, field: str, maximum: float | None = None) -> fl
 
 
 def parse_int(value, field: str, minimum: int | None = None, maximum: int | None = None) -> int:
+    if isinstance(value, (bool, float)):  # int() would turn true or 1.9 into 1
+        raise ValidationError(f"{field} must be a whole number")
     try:
         number = int(value)
     except (TypeError, ValueError) as exc:
         raise ValidationError(f"{field} must be a whole number") from exc
     if minimum is not None and number < minimum:
         raise ValidationError(f"{field} must be at least {minimum}")
-    if maximum is not None and number > maximum:
+    if maximum is None:
+        maximum = MAX_DB_INTEGER
+    if number > maximum:
         raise ValidationError(f"{field} must be at most {maximum}")
     return number
 

@@ -93,8 +93,11 @@ def test_account_linked_to_active_employee_can_log_in(app, manager):
     assert app.test_client().post("/api/auth/login", json=account).status_code == 200
 
 
-@pytest.mark.parametrize("employee_id", [9999, 0, "abc", "", [1], 10**30])
+@pytest.mark.parametrize("employee_id", [9999, 0, "abc", "", [1], 10**30, True, 1.9, float("inf")])
 def test_create_user_rejects_invalid_employee(app, manager, employee_id):
+    # Employee 1 must exist, or true and 1.9 would be rejected as missing.
+    manager.post("/api/employees", json={"name": "Taylor Brooks", "position": "Cook"})
+
     response = manager.post(
         "/api/auth/users",
         json={
@@ -109,6 +112,16 @@ def test_create_user_rejects_invalid_employee(app, manager, employee_id):
     with app.app_context():
         saved = get_db().execute("SELECT 1 FROM users WHERE username = 'ghost'").fetchone()
     assert saved is None
+
+
+@pytest.mark.parametrize("username", [5, True, ["x"], "   "])
+def test_create_user_rejects_invalid_username(manager, username):
+    response = manager.post(
+        "/api/auth/users",
+        json={"username": username, "password": "long-enough", "role": "employee"},
+    )
+
+    assert response.status_code == 400
 
 
 def test_create_user_rejects_inactive_employee(manager):

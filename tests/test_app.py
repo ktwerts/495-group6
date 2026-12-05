@@ -102,3 +102,7 @@ def test_seed_generates_password_when_unset(app, monkeypatch):
 def test_init_db_command(app):
     result = app.test_cli_runner().invoke(args=["init-db"])
     assert "Initialized" in result.output
+
+
+def test_url_id_too_large_for_database_returns_not_found(manager):
+    assert manager.post(f"/api/employees/{10**30}/deactivate").status_code == 404

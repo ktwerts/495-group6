@@ -11,7 +11,6 @@ from app.validation import parse_int
 
 ROLES = ("manager", "employee")
 MIN_PASSWORD_LENGTH = 8
-MAX_EMPLOYEE_ID = 2**63 - 1  # largest integer SQLite can store
 
 
 def _validate_employee_link(value) -> int:
@@ -19,7 +18,7 @@ def _validate_employee_link(value) -> int:
 
     Accounts linked to a missing or inactive employee can never log in.
     """
-    employee_id = parse_int(value, "employee_id", minimum=1, maximum=MAX_EMPLOYEE_ID)
+    employee_id = parse_int(value, "employee_id", minimum=1)
     try:
         employee = employees.get_employee(employee_id)
     except NotFoundError as exc:
@@ -30,9 +29,9 @@ def _validate_employee_link(value) -> int:
 
 
 def create_user(username: str, password: str, role: str, employee_id: int | None = None) -> dict:
-    username = (username or "").strip()
+    username = username.strip() if isinstance(username, str) else ""
     if not username:
-        raise ValidationError("username is required")
+        raise ValidationError("username must be a non-empty string")
     if role not in ROLES:
         raise ValidationError(f"role must be one of: {', '.join(ROLES)}")
     if len(password or "") < MIN_PASSWORD_LENGTH:

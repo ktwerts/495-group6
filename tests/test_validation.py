@@ -36,6 +36,12 @@ def test_parse_int_bounds():
         parse_int("x", "n")
 
 
+@pytest.mark.parametrize("value", [True, 1.9, float("inf"), 10**30])
+def test_parse_int_rejects_values_that_are_not_usable_integers(value):
+    with pytest.raises(ValidationError):
+        parse_int(value, "n", minimum=1)
+
+
 def test_parse_positive_number():
     assert parse_positive_number("40", "hours", maximum=80) == 40.0
     with pytest.raises(ValidationError):
@@ -60,3 +66,5 @@ def test_require_fields_and_json():
         require_fields({"a": 1, "b": ""}, "a", "b")
     with pytest.raises(ValidationError):
         require_json(["not", "a", "dict"])
+    with pytest.raises(ValidationError, match="invalid text"):
+        require_json({"name": chr(0xD800)})  # half of a character pair; can't be stored
