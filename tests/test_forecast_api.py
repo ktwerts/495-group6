@@ -208,7 +208,7 @@ def test_forecast_page_has_controls(manager):
 def test_forecast_page_day_options_follow_max_days(app, manager, max_days, options):
     app.config["FORECAST_MAX_DAYS"] = max_days
     html = manager.get("/forecast").get_data(as_text=True)
-    assert re.findall(r'<option value="(\d+)">', html) == options
+    assert re.findall(r'name="days" value="(\d+)"', html) == options
 
 
 def test_forecast_page_is_manager_only(client, staff):

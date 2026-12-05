@@ -1,124 +1,273 @@
 {% extends "base.html" %}
 {% block title %}Forecast · ShiftWise AI{% endblock %}
 {% block content %}
-<h1>Staffing forecast</h1>
-<p class="lead">Predicted staff needed per day, compared with who is scheduled.</p>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/forecast.css') }}">
 
-<form id="forecast-form" class="form inline">
-  <label>Start <input id="forecast-start" name="start" type="date" required></label>
-  <label>Days
-    <select id="forecast-days" name="days">
-      {% for n in day_options %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
-    </select>
-  </label>
-  <button id="show-btn" class="btn" type="submit">Show forecast</button>
-  <button id="retrain-btn" class="btn secondary" type="button">Retrain model</button>
-</form>
+<div class="page-header">
+  <div>
+    <h1 class="forecast-title">
+      Staffing forecast
+      <span class="pill ai"><span class="icon" aria-hidden="true">auto_awesome</span>AI Demand Model</span>
+    </h1>
+    <p class="lead">Predicted staff needed each day, compared with who is scheduled.</p>
+  </div>
+  <form id="forecast-form" class="forecast-controls">
+    <label class="field">Start date
+      <input id="forecast-start" name="start" type="date" required>
+    </label>
+    <fieldset class="field">
+      <legend>Horizon</legend>
+      <div class="segmented">
+        {% for n in day_options %}
+        <label><input type="radio" name="days" value="{{ n }}"{% if loop.first %} checked{% endif %}>{{ n }} days</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <a class="btn" href="{{ url_for('scheduling.schedule_page') }}">
+      <span class="icon" aria-hidden="true">edit_calendar</span>Manage schedule
+    </a>
+  </form>
+</div>
 
-<section id="model-summary" class="stats" hidden>
-  <div class="stat"><span class="muted">Method</span><strong id="stat-method"></strong></div>
-  <div class="stat"><span class="muted">History</span><strong id="stat-history"></strong></div>
-  <div class="stat"><span class="muted">Model error (MAE)</span><strong id="stat-mae"></strong></div>
-  <div class="stat"><span class="muted">Baseline error</span><strong id="stat-baseline"></strong></div>
-  <div class="stat"><span class="muted">Beats baseline</span><strong id="stat-beats"></strong></div>
+<p id="forecast-status" class="muted" role="status">Loading forecast…</p>
+
+<div id="forecast-results" hidden>
+  <section class="stats kpis" aria-label="Summary">
+    <div id="kpi-gaps" class="stat">
+      <div class="stat-top"><span>Coverage gaps</span><span class="icon" aria-hidden="true">warning</span></div>
+      <span id="kpi-gaps-value" class="value"></span>
+      <span id="kpi-gaps-detail"></span>
+    </div>
+    <div class="stat">
+      <div class="stat-top"><span>Schedule coverage</span><span id="kpi-coverage-pill"></span></div>
+      <span id="kpi-coverage-value" class="value"></span>
+      <div class="bar"><span id="kpi-coverage-bar"></span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-top"><span>Predicted demand</span><span class="ai-tile icon" aria-hidden="true">auto_awesome</span></div>
+      <span id="kpi-demand-value" class="value"></span>
+      <span id="kpi-demand-detail" class="muted"></span>
+    </div>
+    <div class="stat">
+      <div class="stat-top"><span>Model accuracy</span><span id="kpi-accuracy-pill"></span></div>
+      <span id="kpi-accuracy-value" class="value"></span>
+      <span id="kpi-accuracy-detail" class="muted"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title"><span class="icon" aria-hidden="true">calendar_view_week</span><span id="days-title"></span></h2>
+    <ol id="day-cards" class="days"></ol>
+  </section>
+
+  <div class="forecast-main">
+    <section class="card">
+      <h2 class="card-title">Predicted vs. scheduled</h2>
+      <ul class="legend" aria-hidden="true">
+        <li><span class="swatch predicted"></span>Predicted</li>
+        <li><span class="swatch covered"></span>Covered</li>
+        <li><span class="swatch short"></span>Understaffed</li>
+      </ul>
+      <div id="chart" class="chart" role="img"></div>
+    </section>
+
+    <div class="table-wrap">
+      <table id="forecast-table">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Expected workload</th>
+            <th scope="col" class="num">Pred / Sched</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<section id="model-summary" class="card model-bar" hidden>
+  <div><span>Method</span><strong id="stat-method"></strong></div>
+  <div><span>Days of history</span><strong id="stat-history" class="mono"></strong></div>
+  <div><span>Model error (MAE)</span><strong id="stat-mae" class="mono"></strong></div>
+  <div><span>Baseline error (MAE)</span><strong id="stat-baseline" class="mono"></strong></div>
+  <button id="retrain-btn" class="btn secondary" type="button">
+    <span class="icon" aria-hidden="true">refresh</span>Retrain model
+  </button>
 </section>
-
-<p id="forecast-status" role="status">Loading forecast…</p>
-<table id="forecast-table" hidden>
-  <thead>
-    <tr>
-      <th scope="col">Date</th>
-      <th scope="col">Expected workload</th>
-      <th scope="col">Predicted staff</th>
-      <th scope="col">Scheduled</th>
-      <th scope="col">Status</th>
-    </tr>
-  </thead>
-  <tbody></tbody>
-</table>
 {% endblock %}
 {% block scripts %}
 <script>
 const forecastForm = document.getElementById('forecast-form');
 const startInput = document.getElementById('forecast-start');
-const daysInput = document.getElementById('forecast-days');
-const showButton = document.getElementById('show-btn');
 const retrainButton = document.getElementById('retrain-btn');
 const forecastStatus = document.getElementById('forecast-status');
-const forecastTable = document.getElementById('forecast-table');
+const results = document.getElementById('forecast-results');
 const summary = document.getElementById('model-summary');
+const forecastTable = document.getElementById('forecast-table');
 
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const longDay = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const shortDay = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+let latestRequest = 0;
 
-function setStat(id, text, className = '') {
-  const el = document.getElementById(id);
-  el.textContent = text;
-  el.className = className;
+const toDate = iso => new Date(`${iso}T00:00`);
+const setText = (id, text) => { document.getElementById(id).textContent = text; };
+const icon = name => `<span class="icon" aria-hidden="true">${name}</span>`;
+
+function status(day) {
+  if (day.gap === null) return { kind: '', icon: 'remove', text: 'Not scheduled' };
+  if (day.gap > 0) return { kind: 'error', icon: 'error', text: `Short by ${day.gap}` };
+  if (day.gap < 0) return { kind: 'info', icon: 'add_circle', text: `${-day.gap} extra` };
+  return { kind: 'success', icon: 'check_circle', text: 'Covered' };
+}
+
+function statusPill(day) {
+  const s = status(day);
+  return `<span class="pill ${s.kind}">${icon(s.icon)}${esc(s.text)}</span>`;
+}
+
+function renderKpis(days, metrics) {
+  const known = days.filter(day => day.gap !== null);
+  const short = known.filter(day => day.gap > 0);
+  const gapCard = document.getElementById('kpi-gaps');
+  gapCard.classList.toggle('alert', short.length > 0);
+  if (known.length === 0) {
+    setText('kpi-gaps-value', '—');
+    setText('kpi-gaps-detail', 'Scheduled counts are not available');
+  } else {
+    setText('kpi-gaps-value', `${short.length} of ${days.length} days`);
+    const names = short.slice(0, 4).map(day => shortDay.format(toDate(day.date)));
+    const more = short.length > 4 ? ` +${short.length - 4} more` : '';
+    setText('kpi-gaps-detail', short.length ? `Understaffed (${names.join(', ')}${more})` : 'Every day is covered');
+  }
+
+  // Extra staff on one day doesn't make up for a shortage on another.
+  const predicted = days.reduce((sum, day) => sum + day.predicted_staff_needed, 0);
+  const covered = known.reduce((sum, day) => sum + Math.min(day.scheduled_staff, day.predicted_staff_needed), 0);
+  const shortfall = short.reduce((sum, day) => sum + day.gap, 0);
+  const knownPredicted = known.reduce((sum, day) => sum + day.predicted_staff_needed, 0);
+  const coverage = knownPredicted ? (covered / knownPredicted) * 100 : 0;
+  setText('kpi-coverage-value', known.length ? `${coverage.toFixed(1)}%` : '—');
+  document.getElementById('kpi-coverage-bar').style.width = `${coverage}%`;
+  let coveragePill = '<span id="kpi-coverage-pill"></span>';
+  if (shortfall) coveragePill = `<span id="kpi-coverage-pill" class="pill error">−${shortfall} staff</span>`;
+  else if (known.length) coveragePill = '<span id="kpi-coverage-pill" class="pill success">Fully covered</span>';
+  document.getElementById('kpi-coverage-pill').outerHTML = coveragePill;
+
+  const workload = days.reduce((sum, day) => sum + day.expected_workload, 0);
+  setText('kpi-demand-value', `${predicted} staff-days`);
+  setText('kpi-demand-detail', `${whole.format(workload)} expected workload units`);
+
+  const pill = document.getElementById('kpi-accuracy-pill');
+  if (metrics.method === 'random_forest') {
+    const better = metrics.baseline_mae > 0 ? Math.round((1 - metrics.mae / metrics.baseline_mae) * 100) : 0;
+    setText('kpi-accuracy-value', `${metrics.mae.toFixed(2)} MAE`);
+    setText('kpi-accuracy-detail', `Baseline: ${metrics.baseline_mae.toFixed(2)} staff error`);
+    pill.outerHTML = metrics.beats_baseline
+      ? `<span id="kpi-accuracy-pill" class="pill success">${icon('check_circle')}${better}% vs base</span>`
+      : `<span id="kpi-accuracy-pill" class="pill error">Worse than base</span>`;
+  } else {
+    setText('kpi-accuracy-value', 'Weekday average');
+    setText('kpi-accuracy-detail', `Model needs more history (${metrics.history_days} days so far)`);
+    pill.outerHTML = '<span id="kpi-accuracy-pill"></span>';
+  }
+}
+
+function renderDayCards(days) {
+  const first = toDate(days[0].date);
+  const last = toDate(days[days.length - 1].date);
+  setText('days-title', days.length === 1 ? monthDay.format(first) : monthDay.formatRange(first, last));
+  document.getElementById('day-cards').innerHTML = days.map(day => {
+    const s = status(day);
+    const counts = day.scheduled_staff === null
+      ? `${day.predicted_staff_needed} needed`
+      : `${day.scheduled_staff} / ${day.predicted_staff_needed} staff`;
+    return `<li class="day ${s.kind}">
+      <span class="day-name">${esc(`${shortDay.format(toDate(day.date))} ${toDate(day.date).getDate()}`)}</span>
+      <span class="mono">${esc(counts)}</span>
+      <span class="pill ${s.kind}">${esc(s.text)}</span>
+    </li>`;
+  }).join('');
+}
+
+function renderChart(days) {
+  const chart = document.getElementById('chart');
+  const top = Math.max(2, ...days.map(day => Math.max(day.predicted_staff_needed, day.scheduled_staff ?? 0)));
+  const max = Math.ceil(top / 2) * 2;
+  const pct = n => `${(n / max) * 100}%`;
+  const label = day => days.length <= 7
+    ? shortDay.format(toDate(day.date)).charAt(0)
+    : String(toDate(day.date).getDate());
+  chart.style.setProperty('--columns', days.length);
+  chart.setAttribute('aria-label', 'Bar chart of predicted and scheduled staff for each day. The table lists the same numbers.');
+  chart.innerHTML = `
+    <div class="axis mono" aria-hidden="true"><span>${max}</span><span>${max / 2}</span><span>0</span></div>
+    <div class="plot" aria-hidden="true">${days.map(day => {
+      const s = status(day);
+      const scheduled = day.scheduled_staff === null ? ''
+        : `<span class="scheduled ${day.gap > 0 ? 'short' : ''}" style="height:${pct(day.scheduled_staff)}"></span>`;
+      return `<div class="group" title="${esc(longDay.format(toDate(day.date)))}: ${esc(s.text)}">
+        <span class="predicted" style="height:${pct(day.predicted_staff_needed)}"></span>${scheduled}
+      </div>`;
+    }).join('')}</div>
+    <div></div>
+    <div class="labels mono" aria-hidden="true">${days.map(day => `<span>${esc(label(day))}</span>`).join('')}</div>`;
+}
+
+function renderTable(days) {
+  const maxWorkload = Math.max(1, ...days.map(day => day.expected_workload));
+  forecastTable.tBodies[0].innerHTML = days.map(day => `
+    <tr class="${day.gap > 0 ? 'alert' : ''}">
+      <td class="day-name">${esc(longDay.format(toDate(day.date)))}</td>
+      <td><div class="workload">
+        <div class="bar"><span style="width:${(day.expected_workload / maxWorkload) * 100}%"></span></div>
+        <span class="mono">${esc(day.expected_workload.toFixed(1))}</span>
+      </div></td>
+      <td class="num mono">${day.predicted_staff_needed} / ${day.scheduled_staff ?? '—'}</td>
+      <td>${statusPill(day)}</td>
+    </tr>`).join('');
 }
 
 function renderMetrics(metrics) {
   const forest = metrics.method === 'random_forest';
-  setStat('stat-method', forest ? 'Random forest' : 'Weekday average');
-  setStat('stat-history', `${metrics.history_days} days`);
-  setStat('stat-mae', forest ? `${metrics.mae.toFixed(2)} staff/day` : '—');
-  setStat('stat-baseline', forest ? `${metrics.baseline_mae.toFixed(2)} staff/day` : '—');
-  if (forest) {
-    setStat('stat-beats', metrics.beats_baseline ? 'Yes' : 'No', metrics.beats_baseline ? 'good' : 'bad');
-  } else {
-    setStat('stat-beats', 'Not enough history', 'muted');
-  }
+  setText('stat-method', forest ? 'Random forest' : 'Weekday average');
+  setText('stat-history', `${metrics.history_days} days`);
+  setText('stat-mae', forest ? `${metrics.mae.toFixed(2)} staff` : '—');
+  setText('stat-baseline', forest ? `${metrics.baseline_mae.toFixed(2)} staff` : '—');
   summary.hidden = false;
 }
 
-function gapStatus(gap) {
-  if (gap === null) return { text: '—', className: 'muted' };
-  if (gap > 0) return { text: `Short by ${gap}`, className: 'bad' };
-  if (gap < 0) return { text: `${-gap} extra`, className: 'muted' };
-  return { text: 'Covered', className: 'good' };
-}
-
-function renderDays(days) {
-  const body = forecastTable.tBodies[0];
-  body.replaceChildren();
-  for (const day of days) {
-    const row = body.insertRow();
-    row.insertCell().textContent = weekday.format(new Date(`${day.date}T00:00`));
-    row.insertCell().textContent = day.expected_workload.toFixed(1);
-    row.insertCell().textContent = day.predicted_staff_needed;
-    row.insertCell().textContent = day.scheduled_staff ?? '—';
-    const status = gapStatus(day.gap);
-    const cell = row.insertCell();
-    cell.textContent = status.text;
-    cell.className = status.className;
-  }
-
-  const short = days.filter(day => day.gap > 0).length;
-  if (days.every(day => day.gap === null)) {
-    forecastStatus.textContent = 'Scheduled counts are not available yet, so only predictions are shown.';
-  } else {
-    forecastStatus.textContent = short ? `${short} of ${days.length} days are understaffed.` : 'Every day is covered.';
-  }
-  forecastTable.hidden = false;
-}
-
 async function loadForecast() {
-  const query = new URLSearchParams({ start: startInput.value, days: daysInput.value });
+  const request = ++latestRequest;
+  const query = new URLSearchParams(new FormData(forecastForm));
   forecastStatus.textContent = 'Loading forecast…';
-  showButton.disabled = true;
   try {
     const data = await api(`/api/forecast?${query}`);
+    if (request !== latestRequest) return;  // a newer request replaced this one
+    renderKpis(data.days, data.metrics);
+    renderDayCards(data.days);
+    renderChart(data.days);
+    renderTable(data.days);
     renderMetrics(data.metrics);
-    renderDays(data.days);
+    const short = data.days.filter(day => day.gap > 0).length;
+    forecastStatus.textContent = `Forecast loaded: ${short} of ${data.days.length} days understaffed.`;
+    forecastStatus.classList.add('visually-hidden');
+    results.hidden = false;
   } catch (error) {
+    if (request !== latestRequest) return;
     forecastStatus.textContent = '';
-    forecastTable.hidden = true;
+    results.hidden = true;
     summary.hidden = true;
     showError(error);
-  } finally {
-    showButton.disabled = false;
   }
 }
 
+forecastForm.addEventListener('change', () => {
+  if (startInput.checkValidity()) loadForecast();
+});
 forecastForm.addEventListener('submit', event => {
   event.preventDefault();
   loadForecast();
@@ -127,8 +276,7 @@ forecastForm.addEventListener('submit', event => {
 retrainButton.addEventListener('click', async () => {
   retrainButton.disabled = true;
   try {
-    const metrics = await api('/api/forecast/train', { method: 'POST' });
-    renderMetrics(metrics);
+    renderMetrics(await api('/api/forecast/train', { method: 'POST' }));
     showMessage('Model retrained.');
     await loadForecast();
   } catch (error) {
