@@ -13,7 +13,7 @@ Build the Staffing Forecast analytics page for ShiftWise AI following `DESIGN.md
    * Right (`lg:col-span-4`): `"AI Model & Retrain"` card with model version/training metrics (`MAE`, `Last trained`, `Training window`) and a `#7C3AED` `"Retrain model"` button that simulates retraining feedback.
 * Daily Breakdown Table: 7-day table (`Day`, `Predicted covers`, `Scheduled`, `Required`, `Variance`, `Status`, `Action` -> `"Fix gap"` linking to Schedule).
 
-## Notes for building it
+## How it was built
 
 ![Forecast mockup](forecast.png)
 
@@ -24,5 +24,5 @@ Build the Staffing Forecast analytics page for ShiftWise AI following `DESIGN.md
 - With too little history the API returns no `mae` or `baseline_mae`, so the accuracy card needs a
   fallback.
 - For schedule coverage, don't let extra staff on one day cancel out a shortage on another.
-- `tests/test_forecast_api.py` checks for the current element IDs and `<option>` values. Update it if
-  the horizon becomes buttons.
+- The horizon is a set of radio buttons, so `tests/test_forecast_api.py` checks the radio values
+  instead of `<option>` values.

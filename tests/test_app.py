@@ -38,6 +38,22 @@ def test_employee_layout_has_no_manager_links(staff):
         assert f'href="{path}"' not in html
 
 
+def test_my_shifts_heading_names_linked_employee(app, client):
+    from app.auth.service import create_user
+    from app.employees import service as employees
+
+    with app.app_context():
+        employee = employees.create_employee({"name": "Ana Cruz", "position": "Cook"})
+        create_user("ana", "ana-password-123", "employee", employee["id"])
+    assert client.post("/api/auth/login", json={"username": "ana", "password": "ana-password-123"})
+    html = client.get("/").get_data(as_text=True)
+    assert "Upcoming assigned shifts for Ana Cruz (Cook)." in html
+
+
+def test_my_shifts_heading_without_linked_employee(staff):
+    assert "Your upcoming assigned shifts." in staff.get("/").get_data(as_text=True)
+
+
 def test_pages_redirect_to_login_when_logged_out(client):
     res = client.get("/schedule")
     assert res.status_code == 302

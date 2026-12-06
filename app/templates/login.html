@@ -1,21 +1,65 @@
 {% extends "base.html" %}
-{% block title %}Log in · ShiftWise AI{% endblock %}
+{% block title %}Sign in · ShiftWise AI{% endblock %}
 {% block content %}
-<h1>Log in</h1>
-<form id="login-form" class="form narrow">
-  <label>Username <input name="username" autocomplete="username" required></label>
-  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-  <button class="btn" type="submit">Log in</button>
-</form>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+<div class="login-page">
+  <header class="login-brand">
+    <span class="icon brand-mark" aria-hidden="true">calendar_month</span>
+    <h1>ShiftWise AI <span class="pill ai"><span class="icon" aria-hidden="true">auto_awesome</span>AI</span></h1>
+    <p class="lead">Workforce scheduling for small businesses</p>
+  </header>
+
+  <section class="card login-card" aria-labelledby="login-title">
+    <h2 id="login-title">Sign in to your account</h2>
+    <p class="muted">Enter your manager or staff credentials to continue.</p>
+
+    <div id="login-error" class="banner error" role="alert" hidden>
+      <span class="icon" aria-hidden="true">error</span>
+      <span id="login-error-text"></span>
+    </div>
+
+    <form id="login-form" class="form" novalidate>
+      <label>Username
+        <input name="username" autocomplete="username" required>
+      </label>
+      <label>Password
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn" type="submit">Sign in</button>
+    </form>
+  </section>
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
-  document.getElementById('login-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      await api('/api/auth/login', { method: 'POST', body: formData(e.target) });
-      window.location.href = '/';
-    } catch (err) { showError(err); }
-  });
+const loginForm = document.getElementById('login-form');
+const loginError = document.getElementById('login-error');
+const loginButton = loginForm.querySelector('button');
+
+function showLoginError(text) {
+  document.getElementById('login-error-text').textContent = text;
+  loginError.hidden = false;
+}
+
+loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const { username, password } = formData(loginForm);
+  if (!username || !password) {
+    showLoginError('Enter your username and password.');
+    loginForm.querySelector(username ? '[name="password"]' : '[name="username"]').focus();
+    return;
+  }
+
+  loginButton.disabled = true;
+  try {
+    await api('/api/auth/login', { method: 'POST', body: { username, password } });
+    window.location.href = '/';
+  } catch (error) {
+    showLoginError(error.message === 'Invalid username or password'
+      ? 'Invalid username or password. Check your credentials and try again.'
+      : error.message);
+    loginButton.disabled = false;
+  }
+});
 </script>
 {% endblock %}

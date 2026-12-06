@@ -21,12 +21,12 @@ Build the Find Replacement slide-over workflow for ShiftWise AI following `DESIG
    * Eligible Employees List: Header `"Eligible employees"` + `"Preview empty state"` toggle link. Radio-selectable cards for `Priya Patel` (`24 / 36 hrs` with mini utilization bar) and `Sam Rivera` (`32 / 40 hrs` with mini utilization bar), showing position and matching qualification. Include a clean empty state (`"No eligible replacements"`) toggled by the preview link.
    * Sticky Footer: `Cancel` secondary button and `Approve replacement` primary gradient button (disabled until a candidate is selected; shows an inline green confirmation banner on click).
 
-## Notes for building it
+## How it was built
 
 ![Schedule mockup](schedule.png)
 
-- Keep a way to assign a chosen employee directly. The mockup only has "Find replacement", which
-  hides ineligible people, but the demo script shows a blocked assignment (409).
+- The Find replacement panel has an **Assign someone directly** section. The mockup only has
+  eligible candidates, but the demo script shows a blocked assignment (409).
 - "Preview empty state" is mockup-only. Show it when the API returns no candidates.
 - `/api/shifts/<id>/recommendations` returns name and scheduled hours. Position, qualifications and
   the hour limit come from `/api/employees`. The default is 3 candidates; pass `limit=50` for all.

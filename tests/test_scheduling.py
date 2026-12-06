@@ -739,6 +739,42 @@ def test_cancelled_absence_makes_employee_eligible_again(app, manager):
     assert assign(manager, shift_id, employee_id).status_code == 200
 
 
+def test_list_absences_returns_range_with_names(app, manager):
+    employee_id = add_employee(app, name="Rae Kim")
+    other_id = add_employee(app, name="Lou Park")
+    report(manager, employee_id, reason="sick")
+    manager.post("/api/absences", json={"employee_id": other_id, "date": "2026-11-24"})
+
+    response = manager.get(f"/api/absences?start={SHIFT['date']}&end={SHIFT['date']}")
+
+    assert response.status_code == 200
+    assert response.get_json() == [
+        {
+            "id": response.get_json()[0]["id"],
+            "employee_id": employee_id,
+            "employee_name": "Rae Kim",
+            "date": SHIFT["date"],
+            "reason": "sick",
+        }
+    ]
+    both = manager.get(f"/api/absences?start={SHIFT['date']}&end=2026-11-30").get_json()
+    assert [row["employee_name"] for row in both] == ["Rae Kim", "Lou Park"]
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["", "start=2026-11-17", "start=bad&end=2026-11-18", "start=2026-11-18&end=2026-11-17"],
+)
+def test_list_absences_rejects_bad_dates(manager, query):
+    assert manager.get(f"/api/absences?{query}").status_code == 400
+
+
+def test_list_absences_is_manager_only(client, staff):
+    assert staff.get("/api/absences?start=2026-11-17&end=2026-11-17").status_code == 403
+    staff.post("/api/auth/logout")
+    assert client.get("/api/absences?start=2026-11-17&end=2026-11-17").status_code == 401
+
+
 def test_cancel_unknown_absence_returns_404(manager):
     assert manager.delete("/api/absences/999999").status_code == 404
 

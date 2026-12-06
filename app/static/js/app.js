@@ -8,6 +8,10 @@ async function api(path, options = {}) {
   }
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
+  // The session ended (signed out elsewhere, or the server restarted): go back to sign in.
+  if (res.status === 401 && path !== '/api/auth/login') {
+    window.location.href = '/login';
+  }
   if (!res.ok) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.violations = data.violations || [];
@@ -63,19 +67,19 @@ document.getElementById('logout-btn')?.addEventListener('click', async () => {
   window.location.href = '/login';
 });
 
-// Manager sidebar: icons only by default, and the choice is remembered between pages.
+// Manager sidebar: icons only until hovered. "Keep sidebar open" pins it, remembered between pages.
 const sidebarToggle = document.getElementById('sidebar-toggle');
 
 function setSidebar(expanded) {
   document.getElementById('sidebar').classList.toggle('expanded', expanded);
-  sidebarToggle.setAttribute('aria-expanded', expanded);
+  sidebarToggle.setAttribute('aria-pressed', expanded);
   sidebarToggle.querySelector('.icon').textContent = expanded ? 'left_panel_close' : 'left_panel_open';
 }
 
 if (sidebarToggle) {
   setSidebar(localStorage.getItem('sidebar') === 'expanded');
   sidebarToggle.addEventListener('click', () => {
-    const expanded = sidebarToggle.getAttribute('aria-expanded') !== 'true';
+    const expanded = sidebarToggle.getAttribute('aria-pressed') !== 'true';
     localStorage.setItem('sidebar', expanded ? 'expanded' : 'collapsed');
     setSidebar(expanded);
   });

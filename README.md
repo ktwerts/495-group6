@@ -88,18 +88,21 @@ flask --app run seed     # only when schema.sql changed; this wipes local data
 The seed creates two logins, `manager` and `employee`, four employees, a week of shifts starting
 today (some deliberately left open) and 180 days of staffing history for the model.
 
-Log in as **manager**:
+Sign in as **manager**. **Manager home** summarizes open shifts, understaffed days and the team.
+Use the sidebar on the left (hover to see labels) to open each page:
 
-1. **Employees:** see Sam, Priya, Jordan and Casey with their availability. Add an employee or
-   an availability slot.
-2. **Schedule:** open shifts are red and assigned shifts green. Pick an employee and press
-   **Assign**. Try assigning Casey Morgan to today's 17:00-21:00 shift (it works), then Sam
-   Rivera to a shift on any day but Monday (blocked: he's only available Mondays).
+1. **Employees:** see Sam, Priya, Jordan and Casey with their availability. Select **Edit** to
+   change someone in the side panel, or **Add employee**, then **Save changes**.
+2. **Schedule:** open shifts are red and assigned shifts green. Select **Find replacement** on
+   today's 17:00-21:00 shift, choose Casey Morgan and **Approve replacement** (it works). Then, on
+   an open shift on any day but Monday, open **Assign someone directly** and try Sam Rivera
+   (blocked: he's only available Mondays).
 3. **Forecast:** predicted staff needed vs. scheduled for each day, with understaffed days
    marked "Short by N" and the model's error next to the baseline's. After the Casey
    assignment, today's gap is one smaller. **Retrain model** refreshes the metrics.
 
-Log in as **employee** to check that the manager pages are blocked.
+Sign in as **employee** to see **My Shifts** for Sam Rivera and check that the manager pages are
+blocked.
 
 The full demo script is in the [alpha checklist](docs/alpha-checklist.md#alpha-demo-script-fill-in-once-features-land),
 and every endpoint is documented in the [API specification](docs/api-spec.md).
@@ -115,7 +118,8 @@ These are tracked with impact and mitigation plans in the
   in-memory counters for the single-process Alpha. Shared storage is required for
   consistent limits across multiple workers, and restarting the server resets the
   counters (TD-1).
-- The employee home page's "My shifts" list is still a placeholder.
+- The pages load their fonts and icons from Google Fonts, so icons show as plain letters without
+  an internet connection.
 
 ## Running checks locally (the same checks CI runs)
 
@@ -170,6 +174,7 @@ docs/                  architecture, API spec, AI feature, tech debt, checklist,
 - [User manual](docs/user-manual.md) — manager sign-in, employee management, and troubleshooting
 - **[Alpha release checklist](docs/alpha-checklist.md)**: tasks per person and the demo script
 - [Architecture](docs/architecture.md) (Lead Architect)
+- [UI design](docs/ui/README.md): the design spec, mockups and shared styles
 - [API specification](docs/api-spec.md) (Interface Designer)
 - [AI feature and integration](docs/ai-feature.md) (Integration Lead)
 - [Technical debt log](docs/technical-debt.md)

@@ -29,11 +29,12 @@ Build the My Shifts mobile-first employee view (`390px` viewport) for ShiftWise 
 * Shift List & Empty State Toggle: Summary line `"3 assigned shifts · 14 hrs total"` + `"Preview empty state"` button.
 * Shift Cards: White cards (`rounded-md`, `border-[#C2C6D5]/50`, `shadow-sm`) for `Mon, Dec 7`, `Wed, Dec 9`, and `Fri, Dec 11`, each showing the date, green `"Assigned"` pill (`check_circle`), `schedule` icon + mono time/duration (`09:00–13:00 (4 hrs)`), and `Required qualification: food safety` pill. Include a clean empty state card when toggled.
 
-## Notes for building it
+## How it was built
 
 - Login: leave the username blank. `alex.chen` is sample data.
 - My Shifts is the employee version of the home page (`index.html`), not a new URL.
 - "Preview empty state" buttons are mockup-only. Show the empty state when the API returns no shifts.
-- `/api/my-shifts` doesn't return the employee's name or position, so "Sam Rivera (Cook)" needs
-  either a small backend change or the username instead.
+- `/api/my-shifts` doesn't return the employee's name or position, so the home route looks up the
+  signed-in account's linked employee and passes it to the template. Unlinked accounts see
+  "Your upcoming assigned shifts." instead.
 - Manager home numbers come from `/api/employees`, `/api/shifts` and `/api/forecast`.
