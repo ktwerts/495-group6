@@ -53,6 +53,12 @@ def report_absence():
     return jsonify(absence), 201
 
 
+@bp.get("/api/absences")
+@role_required("manager")
+def list_absences():
+    return jsonify(service.list_absences(request.args.get("start"), request.args.get("end")))
+
+
 @bp.delete("/api/absences/<int:absence_id>")
 @role_required("manager")
 def cancel_absence(absence_id: int):
