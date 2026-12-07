@@ -7,10 +7,10 @@ and a manager approves the change before it takes effect.
 
 **Stack:** Python 3.11+ · Flask · SQLite · scikit-learn · HTML/CSS/JavaScript · GitHub Actions
 
-> **Status: Alpha revision.** Employee management, shift assignment, and AI
-> forecasting work with seeded demo data. Managers can record full-day absences,
-> find eligible replacements, and approve coverage. Integration tests verify that
-> absences and replacement approvals update Forecasting's scheduled staffing counts.
+> **Status: Final release.** Every feature below works end to end in the browser with
+> seeded demo data, and CI checks every change with linting, security scans and 309
+> automated tests at 97% coverage ([quality metrics](docs/quality-metrics.md)).
+
 ## Team roles
 
 | Role | Owner | Module | Docs |
@@ -23,9 +23,9 @@ and a manager approves the change before it takes effect.
 
 | Module | What works |
 |--------|------------|
-| **Auth** | Login, hashed passwords, manager and employee roles. Manager pages and APIs return 403 for employees |
-| **Employees** | List and add employees, record weekly availability (overlapping slots are rejected) |
-| **Scheduling** | Create, assign, and unassign shifts; record full-day absences; find eligible replacements; approve coverage. Assignment and approval enforce availability, qualifications, overlapping shifts, absences, active status, and weekly-hour limits. Rule violations return 409. |
+| **Auth** | Login with hashed passwords and login rate limiting; manager and employee roles (manager pages and APIs return 403 for employees). Managers create employee logins linked to an active employee record |
+| **Employees** | Add employees and edit their name, position, qualifications, weekly-hour limit and weekly availability (overlapping slots are rejected). Deactivate employees while keeping their past shifts. Changes that would break an upcoming assignment are blocked |
+| **Scheduling** | Create, assign and unassign shifts; report and cancel full-day absences; find eligible replacements and approve coverage. Every assignment enforces availability, qualifications, overlapping shifts, absences, active status and weekly-hour limits, and rule violations are explained. Employees see their own upcoming shifts on **My Shifts** |
 | **Forecasting (AI)** | A scikit-learn random forest predicts staff needed per day, is scored against a weekday-average baseline, and compares each day with the staff actually scheduled. The Forecast page shows the gaps and can retrain the model |
 
 How the modules connect: Scheduling asks Employees for availability before it assigns anyone,
@@ -96,7 +96,7 @@ Use the sidebar on the left (hover to see labels) to open each page:
 2. **Schedule:** open shifts are red and assigned shifts green. Select **Find replacement** on
    today's 17:00-21:00 shift, choose Casey Morgan and **Approve replacement** (it works). Then, on
    an open shift on any day but Monday, open **Assign someone directly** and try Sam Rivera
-   (blocked: he's only available Mondays).
+   (blocked: Sam is only available on Mondays).
 3. **Forecast:** predicted staff needed vs. scheduled for each day, with understaffed days
    marked "Short by N" and the model's error next to the baseline's. After the Casey
    assignment, today's gap is one smaller. **Retrain model** refreshes the metrics.
@@ -104,7 +104,7 @@ Use the sidebar on the left (hover to see labels) to open each page:
 Sign in as **employee** to see **My Shifts** for Sam Rivera and check that the manager pages are
 blocked.
 
-The full demo script is in the [alpha checklist](docs/alpha-checklist.md#alpha-demo-script-fill-in-once-features-land),
+Step-by-step instructions for every screen are in the [user manual](docs/user-manual.md),
 and every endpoint is documented in the [API specification](docs/api-spec.md).
 
 ## Known limitations
@@ -115,7 +115,7 @@ These are tracked with impact and mitigation plans in the
 - The model trains on synthetic history, so its accuracy shows the pipeline works, not
   real-world accuracy (TD-3).
 - Login rate limiting (per IP and per username, set in `app/config.py`) uses
-  in-memory counters for the single-process Alpha. Shared storage is required for
+  in-memory counters, which suits a single server process. Shared storage is required for
   consistent limits across multiple workers, and restarting the server resets the
   counters (TD-1).
 - The pages load their fonts and icons from Google Fonts, so icons show as plain letters without
@@ -143,7 +143,9 @@ The 80% coverage gate means new code needs tests in the same PR.
    JUnit and coverage reports as artifacts
 4. **Build check**: seeds a fresh database, then smoke-tests login and every page
 
-Newer pushes to the same branch cancel older runs automatically.
+Newer pushes to the same branch cancel older runs automatically. Test counts, coverage,
+benchmark results and model accuracy are summarized in
+[docs/quality-metrics.md](docs/quality-metrics.md).
 
 ## Workflow
 
@@ -166,17 +168,18 @@ app/
   forecasting/         staffing history, features, random forest model, forecast API
   templates/, static/  pages, shared CSS and JS helpers
 tests/                 unit, API, end-to-end and performance tests
-docs/                  architecture, API spec, AI feature, tech debt, checklist, review templates
+docs/                  architecture, API spec, AI feature, user manual, quality metrics, tech debt, reviews
 ```
 
 ## Documentation
 
-- [User manual](docs/user-manual.md) — manager sign-in, employee management, and troubleshooting
-- **[Alpha release checklist](docs/alpha-checklist.md)**: tasks per person and the demo script
-- [Architecture](docs/architecture.md) (Lead Architect)
+- [User manual](docs/user-manual.md): signing in, My Shifts, employees, the schedule, the forecast and troubleshooting
+- [Quality metrics](docs/quality-metrics.md): tests, coverage, performance benchmarks, model accuracy and code reviews
+- [Architecture](docs/architecture.md) (Lead Architect): module diagram, workflows and data model
 - [UI design](docs/ui/README.md): the design spec, mockups and shared styles
 - [API specification](docs/api-spec.md) (Interface Designer)
 - [AI feature and integration](docs/ai-feature.md) (Integration Lead)
 - [Technical debt log](docs/technical-debt.md)
+- [Alpha release checklist](docs/alpha-checklist.md): the task list and demo script used for the Alpha milestone
 - [Peer review template](docs/peer-review-template.md) and [completed reviews](docs/peer-reviews/)
-- [Refinement report template](docs/refinement-report-template.md)
+- [Refinement report template](docs/refinement-report-template.md) and [completed reports](docs/refinement-reports/)
