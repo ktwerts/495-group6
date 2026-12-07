@@ -26,7 +26,7 @@ flowchart LR
 
 | Module | Owns tables | Depends on | Functions other modules call |
 |--------|-------------|------------|------------------------------|
-| auth | `users` | — | `login_required`, `role_required`, `create_user` |
+| auth | `users` | employees (`get_employee`) | `login_required`, `role_required`, `create_user` |
 | employees | `employees`, `availability` | — at the service layer | `list_employees()`, `get_employee()`, `get_availability()` |
 | scheduling | _TODO_ | employees | _TODO_ |
 | forecasting | `staffing_history` | scheduling (`count_scheduled_staff`) | None yet; exposes `forecast()` and `train_model()` to its own routes |

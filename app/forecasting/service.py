@@ -101,8 +101,11 @@ def forecast(start: date, days: int) -> dict:
     gap is predicted minus scheduled (positive means understaffed). scheduled_staff and
     gap are None while the scheduling module can't report counts.
     """
+    try:
+        dates = [start + timedelta(days=offset) for offset in range(days)]
+    except OverflowError:
+        raise ValidationError("Requested date range exceeds supported dates") from None
     forecaster = get_forecaster()
-    dates = [start + timedelta(days=offset) for offset in range(days)]
     scheduled_counts = _scheduled_counts([day.isoformat() for day in dates])
     results = []
     for day, scheduled in zip(dates, scheduled_counts, strict=True):

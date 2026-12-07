@@ -12,12 +12,23 @@ import logging
 import os
 
 from flask import Flask, g, render_template
+from werkzeug.routing import IntegerConverter
 
 from app.config import get_config
+from app.validation import MAX_DB_INTEGER
+
+
+class DatabaseIdConverter(IntegerConverter):
+    """Make <int:...> URL ids too large for SQLite return 404."""
+
+    def __init__(self, url_map, *args, **kwargs):
+        kwargs.setdefault("max", MAX_DB_INTEGER)
+        super().__init__(url_map, *args, **kwargs)
 
 
 def create_app(config_name: str | None = None, overrides: dict | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=True)
+    app.url_map.converters["int"] = DatabaseIdConverter
     app.config.from_object(get_config(config_name))
     if overrides:
         app.config.update(overrides)

@@ -44,6 +44,8 @@ Update this specification in the same pull request as any API contract change.
 
 New user accounts require a unique username, a password of at least eight
 characters, and a role of `manager` or `employee`. `employee_id` is optional.
+If supplied, it must be the ID of an active employee. Otherwise, the API
+returns `400`.
 
 By default, login allows five failed attempts per minute per client IP and
 20 per hour per submitted username across all IPs. The username counter
