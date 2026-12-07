@@ -205,11 +205,46 @@ sessions lose access on their next request.
 
 ## Manage the schedule
 
-Set the **From** and **To** dates to choose which shifts appear. Use
-**Add shift** to create a shift, **Assign** or **Unassign** on a row, and
-**Report absence** on an assigned shift to record a full-day absence. Reporting an absence
-reopens that employee's shifts for the day. Select **Find replacement** on
-an open shift to see ranked candidates and approve one.
+The **Schedule** page lists shifts between the **From** and **To** dates, which start
+by covering the seven days from today. The table updates as soon as you change either date.
+Open shifts are highlighted, and the summary above the table counts open, assigned and
+total shifts.
+
+### Add a shift
+
+1. Select **Add shift**.
+2. Enter the **Date**, **Start** and **End** times. The end must be after the start.
+3. Optionally enter a **Required qualification**, such as `food safety`. Leave it
+   blank if anyone can work the shift.
+4. Select **Add shift**. The new shift appears as **Open**.
+
+### Fill an open shift
+
+1. Select **Find replacement** on an open shift.
+2. The panel lists **Eligible employees**: active staff who hold the required
+   qualification, are available for the whole shift, have no overlapping shift or
+   absence that day, and stay within their weekly-hour limit. Those with the fewest
+   hours that week are listed first.
+3. Select an employee and then **Approve replacement**.
+
+To choose someone who is not in the list, open **Assign someone directly**, pick the
+employee and select **Assign**. The same rules apply: if the employee is not eligible,
+the panel lists the reasons and nothing is saved. If nobody is eligible, the panel says
+so. Add availability on the **Employees** page or adjust other shifts, then try again.
+
+### Unassign a shift
+
+Select **Unassign** on an assigned shift. The shift becomes **Open** and can be filled
+again.
+
+### Report an absence
+
+1. Select **Report absence** on one of the employee's assigned shifts.
+2. Optionally enter a reason, then select **Report absence**.
+
+The absence covers the whole day. Every shift that employee had that day becomes
+**Open**, and they cannot be assigned again on that date until the absence is cancelled.
+Use **Find replacement** to cover the reopened shifts.
 
 ### Cancel an absence
 
@@ -220,7 +255,39 @@ an open shift to see ranked candidates and approve one.
 The employee can be assigned on that date again. Shifts that were reopened
 by the absence stay open until you assign them.
 
-### Resolve employee validation and scheduling conflicts
+## Review the staffing forecast
+
+The **Forecast** page compares how many staff the AI model predicts each day needs with
+how many employees are scheduled.
+
+1. Open **Forecast** from the sidebar.
+2. Choose a **Start date** and a **Horizon** of **7 days**, **14 days** or
+   **31 days**. The page updates as soon as you change either setting.
+3. Read the summary cards:
+   - **Coverage gaps**: how many days are understaffed, and which ones.
+   - **Schedule coverage**: scheduled staff as a share of predicted need.
+   - **Predicted demand**: total staff-days and expected workload for the period.
+   - **Model accuracy**: the model's average error compared with a simple
+     weekday-average guess.
+4. Each day shows the predicted and scheduled counts with a status:
+   **Short by** a number, **Covered**, or a number **extra**. The chart shows the same
+   comparison.
+
+To close a gap, select **Manage schedule**, fill or add shifts for that day, then return
+to **Forecast**. The scheduled counts update straight away. A day counts each scheduled
+employee once, so assigning a second shift to someone already working that day does not
+change its count.
+
+The bar at the bottom shows the method, days of history, and the model's and baseline's
+error, in staff per day. Select **Retrain model** after loading new staffing history.
+The model also retrains by itself when the history changes. With fewer than 28 days of
+history, the page uses the weekday average instead of the model and says so.
+
+The demo history is synthetic, so the accuracy figures show the model works, not how
+accurate it would be for a real workplace.
+
+## Resolve validation and scheduling conflicts
+
 | Message or situation | What to do |
 |----------------------|------------|
 | Name or position is required | Enter text containing more than spaces. |
