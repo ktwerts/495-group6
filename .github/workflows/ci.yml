@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -38,8 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -60,8 +60,8 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -88,7 +88,7 @@ jobs:
           EOF
       - name: Upload test and coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports-py${{ matrix.python-version }}
           path: |
@@ -102,8 +102,8 @@ jobs:
     timeout-minutes: 10
     needs: [test, security]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -203,3 +203,93 @@ jobs:
           assert after_approval["gap"] == before["gap"]
           print("Smoke test OK")
           EOF
+
+  container:
+    name: Container (build + smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [lint, build]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build production image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: shiftwise-ai:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Seed a volume and start the container
+        run: |
+          docker volume create shiftwise-data
+          docker run --rm -v shiftwise-data:/app/instance \
+            -e SHIFTWISE_SECRET_KEY=ci-only-secret -e SHIFTWISE_ADMIN_PASSWORD=ci-only-password \
+            shiftwise-ai:ci flask --app run seed
+          docker run -d --name shiftwise -p 8000:8000 -v shiftwise-data:/app/instance \
+            -e SHIFTWISE_SECRET_KEY=ci-only-secret shiftwise-ai:ci
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/health && break; sleep 1; done
+      - name: Smoke-test the running container
+        run: |
+          set -euo pipefail
+          curl -fsSI http://localhost:8000/health | grep -i '^server: waitress'
+          curl -fsS -c cookies.txt -H 'Content-Type: application/json' \
+            -d '{"username": "manager", "password": "ci-only-password"}' \
+            http://localhost:8000/api/auth/login
+          for page in / /employees /schedule /forecast; do
+            curl -fsS -b cookies.txt -o /dev/null "http://localhost:8000$page"
+          done
+          curl -fsS -b cookies.txt http://localhost:8000/api/forecast | python3 -c \
+            "import json, sys; d = json.load(sys.stdin); assert d['method'] == 'random_forest' and len(d['days']) == 7, d"
+          echo "Container smoke test OK"
+      - name: Container logs
+        if: always()
+        run: docker logs shiftwise || true
+
+  deploy:
+    name: Deploy (publish image to GitHub Container Registry)
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [container]
+    permissions:
+      contents: read
+      packages: write
+    environment:
+      name: production
+      url: https://github.com/${{ github.repository }}/pkgs/container/495-group6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha
+      - id: push
+        name: Build and publish image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+      - name: Deployment summary
+        run: |
+          {
+            echo "### Deployed ShiftWise AI"
+            echo ""
+            echo "- Image: \`ghcr.io/${{ github.repository }}:latest\`"
+            echo "- Digest: \`${{ steps.push.outputs.digest }}\`"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo ""
+            echo "Run it with \`docker pull ghcr.io/${{ github.repository }}:latest\`, then follow docs/deployment.md."
+          } >> "$GITHUB_STEP_SUMMARY"

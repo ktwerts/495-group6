@@ -142,6 +142,9 @@ The 80% coverage gate means new code needs tests in the same PR.
 3. **Test**: `pytest` on Python 3.11, 3.12 and 3.13, with an 80% coverage gate; uploads
    JUnit and coverage reports as artifacts
 4. **Build check**: seeds a fresh database, then smoke-tests login and every page
+5. **Container**: builds the production Docker image and smoke-tests it while it runs
+6. **Deploy** (`main` only): publishes the image to GitHub Container Registry and records a
+   `production` deployment ([deployment guide](docs/deployment.md))
 
 Newer pushes to the same branch cancel older runs automatically.
 
@@ -149,6 +152,21 @@ Newer pushes to the same branch cancel older runs automatically.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branch naming, commit messages, pull requests and
 peer review.
+
+## Deployment
+
+Every merge to `main` that passes CI is built into a Docker image, smoke-tested while
+running, and published to GitHub Container Registry as `ghcr.io/ktwerts/495-group6:latest`.
+The image runs the app on Waitress, a production server. To run it:
+
+```bash
+docker run --rm --env-file shiftwise.env -v shiftwise-data:/app/instance ghcr.io/ktwerts/495-group6:latest flask --app run seed
+docker run -d --name shiftwise --env-file shiftwise.env -v shiftwise-data:/app/instance -p 8000:8000 ghcr.io/ktwerts/495-group6:latest
+```
+
+The [deployment guide](docs/deployment.md) covers the environment file, running without
+Docker, upgrades, backups and security settings. Screenshots of the pipeline and the running
+container are in [CI/CD evidence](docs/ci-evidence.md).
 
 ## Project structure
 
