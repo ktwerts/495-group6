@@ -1,50 +1,170 @@
 {% extends "base.html" %}
 {% block title %}Schedule · ShiftWise AI{% endblock %}
 {% block content %}
-<h1>Schedule</h1>
-<p class="lead">Create shifts and assign employees. Assignments are checked against availability,
-qualifications, overlapping shifts and absences.</p>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/schedule.css') }}">
 
-<form id="shift-form" class="form inline">
-  <label>Date <input name="date" type="date" required></label>
-  <label>Start <input name="start_time" type="time" required></label>
-  <label>End <input name="end_time" type="time" required></label>
-  <label>Qualification <input name="required_qualification" maxlength="100" placeholder="optional"></label>
-  <button class="btn" type="submit">Add shift</button>
-</form>
+<div class="page-header">
+  <div>
+    <h1>Schedule</h1>
+    <p class="lead">Manage shifts for the selected date range. Open shifts are highlighted for quick replacement.</p>
+  </div>
+  <form id="range-form" class="schedule-controls">
+    <label class="field">From <input id="range-start" name="start" type="date" required></label>
+    <label class="field">To <input id="range-end" name="end" type="date" required></label>
+    <button id="add-shift-btn" class="btn" type="button"><span class="icon" aria-hidden="true">add</span>Add shift</button>
+  </form>
+</div>
 
-<form id="range-form" class="form inline">
-  <label>Show from <input id="range-start" type="date" required></label>
-  <label>to <input id="range-end" type="date" required></label>
-  <button class="btn secondary" type="submit">Show</button>
-</form>
+<p id="shifts-status" class="muted" role="status">Loading shifts…</p>
 
-<p id="shifts-status" role="status">Loading shifts…</p>
-<table id="shifts-table" hidden>
-  <thead>
-    <tr>
-      <th scope="col">Date</th>
-      <th scope="col">Time</th>
-      <th scope="col">Qualification</th>
-      <th scope="col">Employee</th>
-      <th scope="col">Status</th>
-      <th scope="col">Assign</th>
-    </tr>
-  </thead>
-  <tbody></tbody>
-</table>
+<div id="schedule-results" hidden>
+  <div class="schedule-strip">
+    <div id="coverage-banner" class="banner">
+      <span id="coverage-icon" class="icon banner-icon" aria-hidden="true"></span>
+      <div><strong id="coverage-title"></strong><p id="coverage-text"></p></div>
+    </div>
+    <div class="stat">
+      <span class="stat-top">Assigned shifts</span>
+      <span><span id="stat-assigned" class="value"></span> <span class="good">covered</span></span>
+    </div>
+    <div class="stat">
+      <span class="stat-top">Total shifts</span>
+      <span><span id="stat-total" class="value"></span> <span id="stat-cancelled" class="muted"></span></span>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table id="shifts-table">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Time</th>
+          <th scope="col">Required qualification</th>
+          <th scope="col">Assigned employee</th>
+          <th scope="col">Status</th>
+          <th scope="col" class="actions-col">Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<section id="absences-section" class="absences" aria-labelledby="absences-title" hidden>
+  <h2 id="absences-title">Absences in this range</h2>
+  <p class="muted">Cancelling a mistaken absence makes the employee eligible again that day. Shifts it reopened stay open until you assign someone.</p>
+  <div class="table-wrap">
+    <table id="absences-table">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Employee</th>
+          <th scope="col">Reason</th>
+          <th scope="col" class="actions-col"><span class="visually-hidden">Action</span></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<dialog id="shift-dialog" aria-labelledby="shift-dialog-title">
+  <h2 id="shift-dialog-title">Add shift</h2>
+  <form id="shift-form" class="form">
+    <label>Date <input name="date" type="date" required></label>
+    <div class="form-row">
+      <label>Start <input name="start_time" type="time" required></label>
+      <label>End <input name="end_time" type="time" required></label>
+    </div>
+    <label>Required qualification (optional)
+      <input name="required_qualification" maxlength="100" list="qualification-options" placeholder="e.g. food safety">
+    </label>
+    <datalist id="qualification-options"></datalist>
+    <div class="banner error dialog-error" role="alert" hidden></div>
+    <div class="dialog-actions">
+      <button class="btn secondary" type="button" data-close>Cancel</button>
+      <button class="btn" type="submit">Add shift</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="absence-dialog" aria-labelledby="absence-dialog-title">
+  <h2 id="absence-dialog-title">Report absence</h2>
+  <form id="absence-form" class="form">
+    <p id="absence-text"></p>
+    <label>Reason (optional) <input name="reason" maxlength="200" placeholder="e.g. sick"></label>
+    <div class="banner error dialog-error" role="alert" hidden></div>
+    <div class="dialog-actions">
+      <button class="btn secondary" type="button" data-close>Cancel</button>
+      <button class="btn danger" type="submit">Report absence</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="replacement-drawer" class="drawer" aria-labelledby="replacement-title">
+  <div class="drawer-head">
+    <div>
+      <h2 id="replacement-title">Find replacement</h2>
+      <p class="muted">Nothing changes on the schedule until you approve.</p>
+    </div>
+    <button class="icon-btn" type="button" data-close aria-label="Close"><span class="icon" aria-hidden="true">close</span></button>
+  </div>
+
+  <div class="drawer-body">
+    <div class="shift-summary">
+      <div class="shift-summary-top"><strong id="replacement-when"></strong><span class="pill error"><span class="icon" aria-hidden="true">error</span>Open</span></div>
+      <span id="replacement-qualification" class="muted"></span>
+    </div>
+
+    <div class="banner error dialog-error" role="alert" hidden></div>
+
+    <h3>Eligible employees</h3>
+    <p id="replacement-status" class="muted" role="status"></p>
+    <fieldset id="candidates" class="candidates">
+      <legend class="visually-hidden">Choose a replacement</legend>
+    </fieldset>
+    <div id="candidates-empty" class="empty-state" hidden>
+      <span class="icon" aria-hidden="true">person_off</span>
+      <strong>No eligible replacements</strong>
+      <p class="muted">Nobody is available, qualified and under their hour limit for this shift.</p>
+    </div>
+
+    <details class="direct-assign">
+      <summary>Assign someone directly</summary>
+      <p class="muted">The assignment is checked against availability, qualifications, other shifts and hour limits.</p>
+      <div class="add-row">
+        <select id="direct-employee" aria-label="Employee to assign"></select>
+        <button id="direct-assign-btn" class="btn secondary" type="button">Assign</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="drawer-foot">
+    <button class="btn secondary" type="button" data-close>Cancel</button>
+    <button id="approve-btn" class="btn" type="button" disabled>Approve replacement</button>
+  </div>
+</dialog>
 {% endblock %}
+
 {% block scripts %}
 <script>
-const shiftForm = document.getElementById('shift-form');
 const rangeForm = document.getElementById('range-form');
 const rangeStart = document.getElementById('range-start');
 const rangeEnd = document.getElementById('range-end');
 const shiftsStatus = document.getElementById('shifts-status');
+const results = document.getElementById('schedule-results');
 const shiftsTable = document.getElementById('shifts-table');
+const shiftDialog = document.getElementById('shift-dialog');
+const absenceDialog = document.getElementById('absence-dialog');
+const drawer = document.getElementById('replacement-drawer');
+const approveButton = document.getElementById('approve-btn');
 
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-let employees = [];
+const formatDay = iso => dayLabel.format(new Date(`${iso}T00:00`));
+let employees = new Map();
+let shifts = [];
+let activeShift = null;
+let latestRequest = 0;
 
 function isoDate(offsetDays) {
   const d = new Date();
@@ -53,161 +173,303 @@ function isoDate(offsetDays) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function button(text, className, onClick) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = className;
-  btn.textContent = text;
-  btn.addEventListener('click', onClick);
-  return btn;
+function errorText(error) {
+  return error.violations?.length ? `${error.message}: ${error.violations.join(' ')}` : error.message;
 }
 
-function assignControls(shift) {
-  const wrap = document.createElement('div');
-  wrap.className = 'form inline';
+function dialogError(dialog, error) {
+  const box = dialog.querySelector('.dialog-error');
+  box.hidden = !error;
+  box.textContent = error ? errorText(error) : '';
+}
+
+function employeeLabel(shift) {
+  if (!shift.employee_id) return '';
+  const employee = employees.get(shift.employee_id);
+  const name = shift.employee_name ?? employee?.name ?? `Employee ${shift.employee_id}`;
+  return employee ? `${name} (${employee.position})` : name;
+}
+
+const STATUS = {
+  assigned: '<span class="pill success"><span class="icon" aria-hidden="true">check_circle</span>Assigned</span>',
+  open: '<span class="pill error"><span class="icon" aria-hidden="true">error</span>Open</span>',
+  cancelled: '<span class="pill"><span class="icon" aria-hidden="true">cancel</span>Cancelled</span>',
+};
+
+function actions(shift) {
   if (shift.status === 'assigned') {
-    wrap.append(
-      button('Unassign', 'btn small secondary', () => updateShift(shift, 'unassign')),
-      button('Report absence', 'btn small secondary', async event => {
-          const confirmed = window.confirm(
-          `Record a full-day absence for ${shift.employee_name ?? '—'} on ${shift.date}?`
-        );
-        if (!confirmed) return;
-
-        const absenceButton = event.currentTarget;
-        absenceButton.disabled = true;
-        try {
-          await api('/api/absences', {
-            method: 'POST',
-            body: { employee_id: shift.employee_id, date: shift.date },
-          });
-          showMessage('Absence recorded. Assigned shifts for that day were reopened.');
-          await loadShifts();
-        } catch (error) {
-          showError(error);
-        } finally {
-          absenceButton.disabled = false;
-        }
-      })
-    );
-    return wrap;
+    return `<button class="link-btn" type="button" data-action="unassign" data-id="${shift.id}">Unassign</button>
+      <button class="link-btn danger" type="button" data-action="absence" data-id="${shift.id}">Report absence</button>`;
   }
-  if (shift.status !== 'open') return wrap;
-
-  const replacementControls = document.createElement('div');
-  const findButton = button('Find replacements', 'btn small secondary', async () => {
-    findButton.disabled = true;
-    replacementControls.replaceChildren();
-
-    try {
-      const candidates = await api(`/api/shifts/${shift.id}/recommendations?limit=50`);
-
-      if (candidates.length === 0) {
-        replacementControls.textContent = 'No eligible replacements.';
-        return;
-      }
-
-      const replacementSelect = document.createElement('select');
-      replacementSelect.setAttribute('aria-label', `Replacement for shift ${shift.id}`);
-      candidates.forEach(candidate => {
-        replacementSelect.add(new Option(candidate.name, candidate.employee_id));
-      });
-
-      const approveButton = button('Approve replacement', 'btn small', async () => {
-        approveButton.disabled = true;
-        try {
-          await api(`/api/shifts/${shift.id}/recommendations/approve`, {
-            method: 'POST',
-            body: { employee_id: Number(replacementSelect.value) },
-          });
-          showMessage('Replacement approved.');
-          await loadShifts();
-        } catch (error) {
-          showError(error);
-          replacementControls.replaceChildren();
-        } finally {
-          approveButton.disabled = false;
-        }
-      });
-
-      replacementControls.append(replacementSelect, approveButton);
-    } catch (error) {
-      showError(error);
-    } finally {
-      findButton.disabled = false;
-    }
-  });
-
-  wrap.append(findButton, replacementControls);
-  const select = document.createElement('select');
-  select.setAttribute('aria-label', `Employee for shift ${shift.id}`);
-  select.add(new Option('Choose employee', ''));
-  employees.forEach(e => select.add(new Option(e.name, e.id)));
-  wrap.append(select, button('Assign', 'btn small', () => {
-    if (!select.value) return showError(new Error('Choose an employee first.'));
-    updateShift(shift, 'assign', { employee_id: Number(select.value) });
-  }));
-  return wrap;
+  if (shift.status === 'open') {
+    return `<button class="btn small" type="button" data-action="replace" data-id="${shift.id}">Find replacement</button>`;
+  }
+  return '<span class="muted">No actions</span>';
 }
 
-function renderShifts(shifts) {
-  const body = shiftsTable.tBodies[0];
-  body.replaceChildren();
-  for (const shift of shifts) {
-    const row = body.insertRow();
-    row.insertCell().textContent = dayLabel.format(new Date(`${shift.date}T00:00`));
-    row.insertCell().textContent = `${shift.start_time}–${shift.end_time}`;
-    row.insertCell().textContent = shift.required_qualification ?? '—';
-    row.insertCell().textContent = shift.employee_name ?? '—';
-    const status = row.insertCell();
-    status.textContent = shift.status;
-    status.className = shift.status === 'open' ? 'bad' : shift.status === 'assigned' ? 'good' : 'muted';
-    row.insertCell().append(assignControls(shift));
-  }
+function renderShifts() {
+  shiftsTable.tBodies[0].innerHTML = shifts.map(shift => `
+    <tr class="${shift.status === 'open' ? 'alert' : ''}">
+      <td class="day">${esc(formatDay(shift.date))}</td>
+      <td class="mono">${esc(shift.start_time)}–${esc(shift.end_time)}</td>
+      <td>${shift.required_qualification ? `<span class="pill info">${esc(shift.required_qualification)}</span>` : '<span class="muted">None</span>'}</td>
+      <td>${shift.employee_id ? esc(employeeLabel(shift)) : '<span class="bad">Unassigned</span>'}</td>
+      <td>${STATUS[shift.status] ?? esc(shift.status)}</td>
+      <td class="actions-col"><div class="row-actions">${actions(shift)}</div></td>
+    </tr>`).join('');
+
   const open = shifts.filter(s => s.status === 'open').length;
-  shiftsStatus.textContent = shifts.length
-    ? `${shifts.length} shifts, ${open} open.`
-    : 'No shifts in this range.';
-  shiftsTable.hidden = shifts.length === 0;
+  const assigned = shifts.filter(s => s.status === 'assigned').length;
+  const cancelled = shifts.filter(s => s.status === 'cancelled').length;
+  const banner = document.getElementById('coverage-banner');
+  banner.className = `banner ${open ? 'error' : 'success'}`;
+  document.getElementById('coverage-icon').textContent = open ? 'error' : 'check_circle';
+  document.getElementById('coverage-title').textContent = open
+    ? `${open} open shift${open === 1 ? '' : 's'} require${open === 1 ? 's' : ''} coverage`
+    : 'Every shift in this range is covered';
+  document.getElementById('coverage-text').textContent = open
+    ? 'Select "Find replacement" to assign an eligible staff member.'
+    : 'Open shifts will appear here when someone is unassigned or reports an absence.';
+  document.getElementById('stat-assigned').textContent = assigned;
+  document.getElementById('stat-total').textContent = shifts.length;
+  document.getElementById('stat-cancelled').textContent = cancelled ? `${cancelled} cancelled` : 'none cancelled';
+
+  shiftsStatus.textContent = shifts.length ? `${shifts.length} shifts, ${open} open.` : 'No shifts in this range. Use "Add shift" to create one.';
+  shiftsStatus.classList.toggle('visually-hidden', shifts.length > 0);
+  results.hidden = shifts.length === 0;
 }
 
 async function loadShifts() {
-  const query = new URLSearchParams({ start: rangeStart.value, end: rangeEnd.value });
+  if (rangeStart.value > rangeEnd.value) {
+    showError(new Error('The "From" date must be on or before the "To" date.'));
+    return;
+  }
+  const request = ++latestRequest;
+  const query = new URLSearchParams(new FormData(rangeForm));
   try {
-    renderShifts(await api(`/api/shifts?${query}`));
+    const [list, absences] = await Promise.all([
+      api(`/api/shifts?${query}`),
+      api(`/api/absences?${query}`),
+    ]);
+    if (request !== latestRequest) return;
+    shifts = list;
+    renderShifts();
+    renderAbsences(absences);
   } catch (error) {
+    if (request !== latestRequest) return;
     shiftsStatus.textContent = '';
-    shiftsTable.hidden = true;
+    results.hidden = true;
+    absencesSection.hidden = true;
     showError(error);
   }
 }
 
-async function updateShift(shift, action, body) {
-  try {
-    await api(`/api/shifts/${shift.id}/${action}`, { method: 'POST', body });
-    showMessage(action === 'assign' ? 'Shift assigned.' : 'Shift reopened.');
-    await loadShifts();
-  } catch (error) {
-    showError(error);
-  }
+const absencesSection = document.getElementById('absences-section');
+const absencesTable = document.getElementById('absences-table');
+
+function renderAbsences(absences) {
+  absencesTable.tBodies[0].innerHTML = absences.map(a => {
+    const name = a.employee_name ?? `Employee ${a.employee_id}`;
+    return `<tr>
+      <td class="day">${esc(formatDay(a.date))}</td>
+      <td>${esc(name)}</td>
+      <td>${a.reason ? esc(a.reason) : '<span class="muted">None given</span>'}</td>
+      <td class="actions-col"><button class="link-btn danger" type="button" data-absence="${a.id}"
+        data-label="${esc(`${name} on ${formatDay(a.date)}`)}">Cancel absence</button></td>
+    </tr>`;
+  }).join('');
+  absencesSection.hidden = absences.length === 0;
 }
 
-shiftForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  const button = shiftForm.querySelector('button');
+absencesTable.addEventListener('click', async event => {
+  const button = event.target.closest('[data-absence]');
+  if (!button || !window.confirm(`Cancel the absence for ${button.dataset.label}?`)) return;
   button.disabled = true;
   try {
-    await api('/api/shifts', { method: 'POST', body: formData(shiftForm) });
-    showMessage('Shift added.');
-    shiftForm.reset();
+    await api(`/api/absences/${button.dataset.absence}`, { method: 'DELETE' });
+    showMessage('Absence cancelled. Shifts it reopened stay open until you assign someone.');
     await loadShifts();
   } catch (error) {
     showError(error);
+    button.disabled = false;
+  }
+});
+
+async function loadEmployees() {
+  const list = await api('/api/employees');
+  employees = new Map(list.map(e => [e.id, e]));
+  const qualifications = [...new Set(list.flatMap(e => e.qualifications))].sort();
+  document.getElementById('qualification-options').innerHTML =
+    qualifications.map(q => `<option value="${esc(q)}"></option>`).join('');
+}
+
+// Add shift
+document.getElementById('add-shift-btn').addEventListener('click', () => {
+  const form = document.getElementById('shift-form');
+  form.reset();
+  form.elements.date.value = rangeStart.value;
+  dialogError(shiftDialog, null);
+  shiftDialog.showModal();
+});
+
+document.getElementById('shift-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const shift = await api('/api/shifts', { method: 'POST', body: formData(form) });
+    shiftDialog.close();
+    if (shift.date < rangeStart.value) rangeStart.value = shift.date;
+    if (shift.date > rangeEnd.value) rangeEnd.value = shift.date;
+    showMessage(`Shift added for ${formatDay(shift.date)}.`);
+    await loadShifts();
+  } catch (error) {
+    dialogError(shiftDialog, error);
   } finally {
     button.disabled = false;
   }
 });
 
+// Report absence
+document.getElementById('absence-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const body = { employee_id: activeShift.employee_id, date: activeShift.date };
+    if (form.elements.reason.value.trim()) body.reason = form.elements.reason.value.trim();
+    await api('/api/absences', { method: 'POST', body });
+    absenceDialog.close();
+    showMessage('Absence recorded. Their assigned shifts that day were reopened.');
+    await loadShifts();
+  } catch (error) {
+    dialogError(absenceDialog, error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// Find replacement
+function selectedCandidate() {
+  return drawer.querySelector('input[name="candidate"]:checked');
+}
+
+async function openReplacement(shift) {
+  activeShift = shift;
+  dialogError(drawer, null);
+  document.getElementById('replacement-when').textContent = `${formatDay(shift.date)} · ${shift.start_time}–${shift.end_time}`;
+  document.getElementById('replacement-qualification').textContent = shift.required_qualification
+    ? `Required qualification: ${shift.required_qualification}` : 'No qualification required';
+  const candidates = document.getElementById('candidates');
+  candidates.querySelectorAll('label').forEach(label => label.remove());
+  document.getElementById('candidates-empty').hidden = true;
+  document.getElementById('direct-employee').innerHTML = [...employees.values()]
+    .map(e => `<option value="${e.id}">${esc(e.name)} (${esc(e.position)})</option>`).join('');
+  drawer.querySelector('details').open = false;
+  document.getElementById('direct-assign-btn').disabled = employees.size === 0;
+  approveButton.disabled = true;
+  const status = document.getElementById('replacement-status');
+  status.textContent = 'Finding eligible employees…';
+  drawer.showModal();
+
+  try {
+    const list = await api(`/api/shifts/${shift.id}/recommendations?limit=50`);
+    if (activeShift !== shift) return;
+    candidates.insertAdjacentHTML('beforeend', list.map(c => {
+      const employee = employees.get(c.employee_id);
+      const max = employee?.max_weekly_hours;
+      const hours = n => (Number.isInteger(n) ? n : n.toFixed(1));
+      const match = shift.required_qualification ? ` · ${esc(shift.required_qualification)}` : '';
+      return `<label class="candidate">
+        <input type="radio" name="candidate" value="${c.employee_id}">
+        <span class="avatar" aria-hidden="true">${esc(c.name.split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase())}</span>
+        <span class="candidate-body">
+          <strong>${esc(c.name)}</strong>
+          <span class="muted">${esc(employee?.position ?? '')}${match}</span>
+        </span>
+        <span class="candidate-hours">
+          <span class="mono">${hours(c.scheduled_hours)}${max ? ` / ${hours(max)}` : ''} hrs</span>
+          ${max ? `<span class="bar"><span style="width:${Math.min(100, (c.scheduled_hours / max) * 100)}%"></span></span>` : ''}
+        </span>
+      </label>`;
+    }).join(''));
+    status.textContent = list.length
+      ? `${list.length} eligible, fewest hours this week first.`
+      : '';
+    document.getElementById('candidates-empty').hidden = list.length > 0;
+  } catch (error) {
+    status.textContent = '';
+    dialogError(drawer, error);
+  }
+}
+
+drawer.addEventListener('change', event => {
+  if (event.target.name === 'candidate') approveButton.disabled = false;
+});
+
+async function assignFromDrawer(button, url, employeeId, message) {
+  button.disabled = true;
+  try {
+    await api(url, { method: 'POST', body: { employee_id: employeeId } });
+    drawer.close();
+    showMessage(message);
+    await loadShifts();
+  } catch (error) {
+    dialogError(drawer, error);
+  } finally {
+    button.disabled = button === approveButton ? !selectedCandidate() : employees.size === 0;
+  }
+}
+
+approveButton.addEventListener('click', () => {
+  const choice = selectedCandidate();
+  const name = employees.get(Number(choice.value))?.name ?? 'Replacement';
+  assignFromDrawer(approveButton, `/api/shifts/${activeShift.id}/recommendations/approve`,
+    Number(choice.value), `${name} approved for ${formatDay(activeShift.date)}.`);
+});
+
+document.getElementById('direct-assign-btn').addEventListener('click', event => {
+  const id = Number(document.getElementById('direct-employee').value);
+  assignFromDrawer(event.currentTarget, `/api/shifts/${activeShift.id}/assign`, id,
+    `${employees.get(id)?.name ?? 'Employee'} assigned to ${formatDay(activeShift.date)}.`);
+});
+
+// Table buttons
+shiftsTable.addEventListener('click', async event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const shift = shifts.find(s => s.id === Number(button.dataset.id));
+  if (button.dataset.action === 'replace') return openReplacement(shift);
+  if (button.dataset.action === 'absence') {
+    activeShift = shift;
+    document.getElementById('absence-form').reset();
+    document.getElementById('absence-text').textContent =
+      `Record a full-day absence for ${employeeLabel(shift)} on ${formatDay(shift.date)}? All of their assigned shifts that day will reopen.`;
+    dialogError(absenceDialog, null);
+    return absenceDialog.showModal();
+  }
+  button.disabled = true;
+  try {
+    await api(`/api/shifts/${shift.id}/unassign`, { method: 'POST' });
+    showMessage('Shift reopened.');
+    await loadShifts();
+  } catch (error) {
+    showError(error);
+    button.disabled = false;
+  }
+});
+
+document.querySelectorAll('dialog').forEach(dialog => {
+  dialog.addEventListener('click', event => {
+    if (event.target.closest('[data-close]')) dialog.close();
+  });
+});
+
+rangeForm.addEventListener('change', () => {
+  if (rangeStart.checkValidity() && rangeEnd.checkValidity()) loadShifts();
+});
 rangeForm.addEventListener('submit', event => {
   event.preventDefault();
   loadShifts();
@@ -215,9 +477,6 @@ rangeForm.addEventListener('submit', event => {
 
 rangeStart.value = isoDate(0);
 rangeEnd.value = isoDate(6);
-api('/api/employees')
-  .then(list => { employees = list; })
-  .catch(showError)
-  .finally(loadShifts);
+loadEmployees().catch(showError).finally(loadShifts);
 </script>
 {% endblock %}

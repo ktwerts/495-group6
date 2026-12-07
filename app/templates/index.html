@@ -1,91 +1,253 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>ShiftWise AI</h1>
-<p class="lead">Predict staffing needs, catch scheduling conflicts, and cover absences fast.</p>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
 {% if g.user and g.user['role'] == 'manager' %}
-  <div class="cards">
-    <a class="card" href="{{ url_for('employees.employees_page') }}">
-      <h2>Employees</h2><p>Manage staff, qualifications and availability.</p>
-    </a>
-    <a class="card" href="{{ url_for('scheduling.schedule_page') }}">
-      <h2>Schedule</h2><p>Create shifts, report absences, approve replacements.</p>
-    </a>
-    <a class="card" href="{{ url_for('forecasting.forecast_page') }}">
-      <h2>Forecast</h2><p>Predicted staff needed vs. scheduled for the coming days.</p>
-    </a>
+<div class="page-header">
+  <div>
+    <h1 class="title-with-badge">
+      Manager home
+      <span class="pill ai"><span class="icon" aria-hidden="true">auto_awesome</span>AI Operations</span>
+    </h1>
+    <p class="lead">Manage your team, fill open shifts, and review daily staffing forecasts for <span id="home-range"></span>.</p>
   </div>
+  <a class="btn" href="{{ url_for('scheduling.schedule_page') }}">
+    <span class="icon" aria-hidden="true">edit_calendar</span>Review open shifts
+  </a>
+</div>
+
+<div id="home-attention" class="banner error attention" hidden>
+  <span class="icon" aria-hidden="true">warning</span>
+  <span id="home-attention-text"></span>
+  <a class="btn secondary small" href="{{ url_for('scheduling.schedule_page') }}">Fill gaps now</a>
+</div>
+
+<div class="home-cards">
+  <section class="card home-card">
+    <div class="home-card-top">
+      <span class="tile icon" aria-hidden="true">groups</span>
+      <span id="home-employees-pill" class="pill">Loading…</span>
+    </div>
+    <h2>Employees</h2>
+    <p class="muted">Keep staff details, qualifications and weekly availability up to date.</p>
+    <div class="home-card-detail">
+      <div id="home-avatars" class="avatars"></div>
+      <span id="home-hours" class="mono muted"></span>
+    </div>
+    <a class="btn secondary" href="{{ url_for('employees.employees_page') }}">Open Employees</a>
+  </section>
+
+  <section class="card home-card">
+    <div class="home-card-top">
+      <span class="tile icon" aria-hidden="true">calendar_today</span>
+      <span id="home-shifts-pill" class="pill">Loading…</span>
+    </div>
+    <h2>Schedule</h2>
+    <p class="muted">Assign shifts, record absences and approve replacements for open shifts.</p>
+    <div class="home-card-detail column">
+      <span id="home-coverage-text"></span>
+      <div class="bar split"><span id="home-coverage-bar"></span></div>
+    </div>
+    <a class="btn" href="{{ url_for('scheduling.schedule_page') }}">Open Schedule</a>
+  </section>
+
+  <section class="card home-card ai-card">
+    <div class="home-card-top">
+      <span class="tile icon ai" aria-hidden="true">auto_awesome</span>
+      <span id="home-forecast-pill" class="pill">Loading…</span>
+    </div>
+    <h2>Forecast</h2>
+    <p class="muted">Predicted staff needed each day, compared with who is scheduled.</p>
+    <div class="home-card-detail">
+      <div id="home-mini-chart" class="mini-chart" role="img"></div>
+    </div>
+    <a class="btn secondary" href="{{ url_for('forecasting.forecast_page') }}">Open Forecast</a>
+  </section>
+</div>
+
 {% elif g.user %}
-<h2>My shifts</h2>
-<form id="my-shifts-form" class="form inline">
-  <label>Start <input id="my-shifts-start" type="date" required></label>
-  <label>Days
-    <select id="my-shifts-days">
-      <option value="7">7</option>
-      <option value="14">14</option>
-      <option value="31">31</option>
-    </select>
-  </label>
-  <button class="btn" type="submit">Show shifts</button>
+<h1>My Shifts</h1>
+<p class="lead">
+  {% if employee %}Upcoming assigned shifts for {{ employee['name'] }} ({{ employee['position'] }}).
+  {% else %}Your upcoming assigned shifts.{% endif %}
+</p>
+
+<form id="my-shifts-form" class="card form shift-filter">
+  <label>Start date <input id="my-shifts-start" name="start" type="date" required></label>
+  <fieldset class="field">
+    <legend>Number of days</legend>
+    <div class="segmented">
+      {% for n in (7, 14, 31) %}
+      <label><input type="radio" name="days" value="{{ n }}"{% if loop.first %} checked{% endif %}>{{ n }} days</label>
+      {% endfor %}
+    </div>
+  </fieldset>
 </form>
 
-<p id="my-shifts-status" role="status">Loading shifts…</p>
-<table id="my-shifts-table" hidden>
-  <thead>
-    <tr>
-      <th scope="col">Date</th>
-      <th scope="col">Time</th>
-      <th scope="col">Required qualification</th>
-    </tr>
-  </thead>
-  <tbody></tbody>
-</table>
+<p id="my-shifts-status" class="shift-summary" role="status">Loading shifts…</p>
+<ol id="my-shifts-list" class="shift-list"></ol>
+<div id="my-shifts-empty" class="card empty" hidden>
+  <span class="icon" aria-hidden="true">event_busy</span>
+  <h2>No shifts in this range</h2>
+  <p class="muted">You have no assigned shifts for these dates. Try a later start date or more days.</p>
+</div>
+
 {% else %}
-  <p><a class="btn" href="{{ url_for('auth.login_page') }}">Log in to get started</a></p>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+<div class="login-page">
+  <header class="login-brand">
+    <span class="icon brand-mark" aria-hidden="true">calendar_month</span>
+    <h1>ShiftWise AI</h1>
+    <p class="lead">Predict staffing needs, catch scheduling conflicts, and cover absences fast.</p>
+  </header>
+  <a class="btn" href="{{ url_for('auth.login_page') }}">Sign in to get started</a>
+</div>
 {% endif %}
 {% endblock %}
+
 {% block scripts %}
-{% if g.user and g.user['role'] == 'employee' %}
+{% if g.user and g.user['role'] == 'manager' %}
+<script>
+const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const weekdayLetter = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
+const toDate = iso => new Date(`${iso}T00:00`);
+
+function addDays(iso, days) {
+  const d = toDate(iso);
+  d.setDate(d.getDate() + days);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function setPill(id, text, kind = '') {
+  const pill = document.getElementById(id);
+  pill.textContent = text;
+  pill.className = `pill ${kind}`;
+}
+
+const start = todayISO();
+const end = addDays(start, 6);
+const rangeText = monthDay.formatRange(toDate(start), toDate(end));
+document.getElementById('home-range').textContent = rangeText;
+const attention = { open: null, short: null };
+
+function updateAttention() {
+  const parts = [];
+  if (attention.open) parts.push(`${attention.open} open shift${attention.open === 1 ? '' : 's'}`);
+  if (attention.short) parts.push(`${attention.short} understaffed day${attention.short === 1 ? '' : 's'}`);
+  const banner = document.getElementById('home-attention');
+  banner.hidden = parts.length === 0;
+  const verb = parts.length === 1 && (attention.open === 1 || attention.short === 1) ? 'needs' : 'need';
+  document.getElementById('home-attention-text').textContent =
+    `${parts.join(' and ')} ${verb} attention for ${rangeText}.`;
+}
+
+api('/api/employees').then(list => {
+  setPill('home-employees-pill', `${list.length} active`, list.length ? 'success' : '');
+  const initials = name => name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
+  const shown = list.slice(0, 4).map(e => `<span class="avatar" title="${esc(e.name)}">${esc(initials(e.name))}</span>`);
+  if (list.length > 4) shown.push(`<span class="avatar more">+${list.length - 4}</span>`);
+  document.getElementById('home-avatars').innerHTML = shown.join('');
+  const hours = list.reduce((sum, e) => sum + e.max_weekly_hours, 0);
+  document.getElementById('home-hours').textContent = `${Math.round(hours)}h total cap`;
+}).catch(error => {
+  setPill('home-employees-pill', 'Unavailable');
+  showError(error);
+});
+
+api(`/api/shifts?${new URLSearchParams({ start, end })}`).then(shifts => {
+  const active = shifts.filter(s => s.status !== 'cancelled');
+  const assigned = active.filter(s => s.status === 'assigned').length;
+  attention.open = active.length - assigned;
+  if (attention.open) setPill('home-shifts-pill', `${attention.open} open shift${attention.open === 1 ? '' : 's'}`, 'error');
+  else if (active.length) setPill('home-shifts-pill', 'All covered', 'success');
+  else setPill('home-shifts-pill', 'No shifts this week');
+  document.getElementById('home-coverage-text').textContent =
+    `Week coverage: ${assigned} of ${active.length} active shifts`;
+  document.getElementById('home-coverage-bar').style.width =
+    `${active.length ? (assigned / active.length) * 100 : 0}%`;
+  updateAttention();
+}).catch(error => {
+  setPill('home-shifts-pill', 'Unavailable');
+  showError(error);
+});
+
+api(`/api/forecast?${new URLSearchParams({ start, days: 7 })}`).then(data => {
+  const known = data.days.filter(day => day.gap !== null);
+  attention.short = known.filter(day => day.gap > 0).length;
+  setPill('home-forecast-pill',
+    attention.short ? `${attention.short} day${attention.short === 1 ? '' : 's'} understaffed` : 'Fully staffed',
+    attention.short ? 'error' : 'success');
+  const max = Math.max(1, ...data.days.map(day => Math.max(day.predicted_staff_needed, day.scheduled_staff ?? 0)));
+  const chart = document.getElementById('home-mini-chart');
+  chart.setAttribute('aria-label', `${attention.short} of ${data.days.length} days understaffed this week`);
+  chart.innerHTML = data.days.map(day => `
+    <div class="mini-day" title="${esc(monthDay.format(toDate(day.date)))}: ${day.scheduled_staff ?? '—'} of ${day.predicted_staff_needed} staff">
+      <span class="${day.gap > 0 ? 'short' : 'covered'}" style="height:${((day.scheduled_staff ?? 0) / max) * 100}%"></span>
+      <small>${esc(weekdayLetter.format(toDate(day.date)))}</small>
+    </div>`).join('');
+  updateAttention();
+}).catch(error => {
+  setPill('home-forecast-pill', 'Unavailable');
+  showError(error);
+});
+</script>
+{% elif g.user %}
 <script>
 const shiftsForm = document.getElementById('my-shifts-form');
 const startInput = document.getElementById('my-shifts-start');
-const daysInput = document.getElementById('my-shifts-days');
 const shiftsStatus = document.getElementById('my-shifts-status');
-const shiftsTable = document.getElementById('my-shifts-table');
-const showButton = shiftsForm.querySelector('button');
+const shiftsList = document.getElementById('my-shifts-list');
+const emptyState = document.getElementById('my-shifts-empty');
+const longDay = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+let latestRequest = 0;
+
+function hoursBetween(start, end) {
+  const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return (minutes(end) - minutes(start)) / 60;
+}
+
+const formatHours = hours => `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hr${hours === 1 ? '' : 's'}`;
 
 async function loadMyShifts() {
-  showButton.disabled = true;
-  shiftsTable.hidden = true;
+  const request = ++latestRequest;
   shiftsStatus.textContent = 'Loading shifts…';
-
   try {
-    const query = new URLSearchParams({
-      start: startInput.value,
-      days: daysInput.value,
-    });
-    const shifts = await api(`/api/my-shifts?${query}`);
-    const body = shiftsTable.tBodies[0];
-    body.replaceChildren();
-
-    for (const shift of shifts) {
-      const row = body.insertRow();
-      row.insertCell().textContent = shift.date;
-      row.insertCell().textContent = `${shift.start_time}–${shift.end_time}`;
-      row.insertCell().textContent = shift.required_qualification || '—';
-    }
-
+    const shifts = await api(`/api/my-shifts?${new URLSearchParams(new FormData(shiftsForm))}`);
+    if (request !== latestRequest) return;
+    const total = shifts.reduce((sum, s) => sum + hoursBetween(s.start_time, s.end_time), 0);
+    shiftsList.innerHTML = shifts.map(shift => {
+      const hours = hoursBetween(shift.start_time, shift.end_time);
+      const qualification = shift.required_qualification
+        ? `<span class="muted">Required qualification:</span> <span class="pill info">${esc(shift.required_qualification)}</span>`
+        : '<span class="muted">No qualification required</span>';
+      return `<li class="card shift-card">
+        <div class="shift-card-top">
+          <h2>${esc(longDay.format(new Date(`${shift.date}T00:00`)))}</h2>
+          <span class="pill success"><span class="icon" aria-hidden="true">check_circle</span>Assigned</span>
+        </div>
+        <p class="shift-time"><span class="icon" aria-hidden="true">schedule</span>
+          <span class="mono">${esc(shift.start_time)}–${esc(shift.end_time)} (${formatHours(hours)})</span></p>
+        <p class="shift-qualification">${qualification}</p>
+      </li>`;
+    }).join('');
     shiftsStatus.textContent = shifts.length
-      ? `${shifts.length} assigned shifts.`
+      ? `${shifts.length} assigned shift${shifts.length === 1 ? '' : 's'} · ${formatHours(total)} total`
       : 'No assigned shifts in this date range.';
-    shiftsTable.hidden = shifts.length === 0;
+    emptyState.hidden = shifts.length > 0;
+    shiftsStatus.classList.toggle('visually-hidden', shifts.length === 0);
   } catch (error) {
+    if (request !== latestRequest) return;
     shiftsStatus.textContent = 'Unable to load your shifts.';
+    shiftsStatus.classList.remove('visually-hidden');
+    shiftsList.replaceChildren();
+    emptyState.hidden = true;
     showError(error);
-  } finally {
-    showButton.disabled = false;
   }
 }
 
+shiftsForm.addEventListener('change', () => {
+  if (startInput.checkValidity()) loadMyShifts();
+});
 shiftsForm.addEventListener('submit', event => {
   event.preventDefault();
   loadMyShifts();

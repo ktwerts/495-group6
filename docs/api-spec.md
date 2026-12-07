@@ -172,6 +172,7 @@ access.
 | POST | `/api/shifts` | `{date, start_time, end_time, required_qualification?}` | `201` with the created shift |
 | POST | `/api/shifts/{shift_id}/assign` | `{employee_id}` | `200` with the assigned shift |
 | POST | `/api/shifts/{shift_id}/unassign` | — | `200` with the reopened shift |
+| GET | `/api/absences` | Required `start` and `end` dates | `200` with an array of absences |
 | POST | `/api/absences` | `{employee_id, date, reason?}` | `201` with the recorded absence |
 | DELETE | `/api/absences/{absence_id}` | — | `200` with the removed absence |
 | GET | `/api/shifts/{shift_id}/recommendations` | Optional `limit`, from `1` to `50`, default `3` | `200` with an array of candidates |
@@ -236,7 +237,14 @@ A cancelled shift or an ineligible assignment returns `409`.
 Unassigning clears `employee_id` and sets `status: "open"`. An unknown shift
 returns `404`, and a cancelled shift returns `409`.
 
-### Report and cancel absences
+### List, report, and cancel absences
+
+`GET /api/absences?start=YYYY-MM-DD&end=YYYY-MM-DD` lists absences in an
+inclusive date range, ordered by date and ID. Both dates are required. A
+missing or invalid date, or a start date after the end date, returns `400`.
+Each item is `{id, employee_id, employee_name, date, reason}`, where
+`employee_name` is the employee's current name, including deactivated
+employees, or `null` when there is no matching record.
 
 `POST /api/absences` records a full-day absence for an existing employee.
 In the same transaction, it reopens that employee's assigned shifts for

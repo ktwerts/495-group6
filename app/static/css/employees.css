@@ -1,0 +1,43 @@
+/* Employees page only. */
+.employees-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap); align-items: start; }
+#employees-table tr.selected { background: rgb(217 226 255 / .35); }
+#employees-table td { vertical-align: top; }
+#employees-table .num { white-space: nowrap; }
+.person { display: flex; align-items: center; gap: 8px; min-width: 150px; font-weight: 600; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 4px; max-width: clamp(220px, 18vw, 360px); }
+.chip { padding: 1px 6px; border-radius: 6px; background: var(--surface-low); border: 1px solid var(--border); font-size: 12px; line-height: 18px; white-space: nowrap; }
+
+.inspector { position: sticky; top: 24px; padding: calc(var(--space) + 4px); }
+.inspector-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+.inspector-head h2 { margin: 0; font-size: 18px; line-height: 24px; }
+.inspector .form { margin: 0; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.inspector input:not([type="checkbox"]), .inspector select { width: 100%; }
+
+.chips, .slots { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; font-weight: 400; }
+.slots { flex-direction: column; gap: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+.slot { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+.slot:last-child { border-bottom: 0; }
+.slots .muted { padding: 8px 12px; }
+.chip-remove { display: inline-grid; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.chip-remove .icon { font-size: 14px; }
+.add-row { display: flex; gap: 8px; align-items: center; }
+.add-row input, .add-row select { flex: 1; min-width: 0; }
+.add-row .btn { flex: none; }
+
+.inspector-actions { display: flex; gap: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.inspector-actions #save-btn { margin-left: auto; }
+.account-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.account-section summary { color: var(--primary); font-weight: 600; cursor: pointer; }
+.account-section .form { margin: 12px 0 0; }
+.account-section p { margin: 0; }
+.account-section .btn { align-self: flex-start; }
+
+@media (max-width: 1100px) {
+  .employees-layout { grid-template-columns: minmax(0, 1fr); }
+  .inspector { position: static; }
+}
+@media (max-width: 500px) {
+  .form-row { grid-template-columns: 1fr; }
+  .add-row { flex-wrap: wrap; }
+}

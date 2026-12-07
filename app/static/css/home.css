@@ -1,0 +1,45 @@
+/* Manager home and the employee My Shifts page. */
+.attention { flex-wrap: wrap; }
+.attention .btn { margin-left: auto; background: var(--surface); }
+
+.home-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.home-card { display: flex; flex-direction: column; gap: 8px; padding: calc(var(--space) + 6px); }
+.home-card > .muted { margin: 0; flex: 1; }
+.home-card .btn { align-self: flex-start; margin-top: 8px; }
+.home-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.home-card-detail { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: clamp(64px, 9vh, 110px); }
+.home-card-detail.column { flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; }
+.tile { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius); background: var(--info-bg); color: var(--info-text); font-size: 22px; }
+.tile.ai { background: var(--ai); color: #fff; }
+.ai-card { border-color: rgb(124 58 237 / .3); background: linear-gradient(var(--surface), rgb(124 58 237 / .05)); }
+
+.avatars { display: flex; }
+.avatars .avatar { margin-left: -8px; border: 2px solid var(--surface); }
+.avatars .avatar:first-child { margin-left: 0; }
+.avatar.more { background: var(--surface-mid); color: var(--muted); }
+.bar.split { height: 8px; background: var(--bad-bg); }
+
+.mini-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; height: clamp(64px, 9vh, 110px); }
+.mini-day { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; min-height: 0; }
+.mini-day span { width: 100%; max-width: 18px; min-height: 2px; border-radius: 3px 3px 0 0; }
+.mini-day .covered { background: var(--primary-bright); }
+.mini-day .short { background: var(--bad); }
+.mini-day small { color: var(--muted); font-size: 10px; line-height: 12px; }
+
+/* My Shifts */
+.shift-filter { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.shift-summary { margin: 0 0 12px; font-weight: 600; }
+.shift-list { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+.shift-card { display: flex; flex-direction: column; gap: 8px; }
+.shift-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.shift-card h2 { margin: 0; font-size: 18px; line-height: 24px; }
+.shift-card p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+.shift-time .icon { color: var(--muted); }
+.empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 16px; text-align: center; }
+.empty .icon { font-size: 32px; color: var(--outline); }
+.empty h2 { margin: 8px 0 0; font-size: 18px; line-height: 24px; }
+.empty p { margin: 0; }
+
+@media (max-width: 1000px) {
+  .home-cards { grid-template-columns: 1fr; }
+}

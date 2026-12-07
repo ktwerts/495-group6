@@ -1,397 +1,479 @@
 {% extends "base.html" %}
 {% block title %}Employees · ShiftWise AI{% endblock %}
 {% block content %}
-<h1>Employees</h1>
-<form id="add-employee-form">
-  <label for="employee-name">Name</label>
-  <input id="employee-name" name="name" required maxlength="100">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/employees.css') }}">
 
-  <label for="employee-position">Position</label>
-  <input id="employee-position" name="position" required maxlength="100">
-  <label for="employee-qualifications">Qualifications</label>
-  <input
-  id="employee-qualifications"
-  name="qualifications"
-  aria-describedby="employee-qualifications-help"
-  >
-  <small id="employee-qualifications-help">
-  Separate qualifications with commas, for example food safety, cashier.
-</small>
-  <label for="employee-weekly-hours">Maximum weekly hours</label>
-  <input
-    id="employee-weekly-hours"
-    name="max_weekly_hours"
-    type="number"
-    min="0.01"
-    max="168"
-    step="0.01"
-    value="40"
-    required
-  >
-  <button type="submit" disabled>Add employee</button>
-</form>
-<form id="add-availability-form">
-  <label for="availability-employee">Employee</label>
-  <select id="availability-employee" name="employee_id" required>
-    <option value="">Select an employee</option>
-  </select>
+<div class="page-header">
+  <div>
+    <h1>Employees</h1>
+    <p class="lead">Manage staff details, qualifications, weekly availability and hour limits.</p>
+  </div>
+  <button id="add-employee-btn" class="btn" type="button" disabled>
+    <span class="icon" aria-hidden="true">person_add</span>Add employee
+  </button>
+</div>
 
-  <label for="availability-day">Day</label>
-  <select id="availability-day" name="day_of_week" required>
-    <option value="0">Monday</option>
-    <option value="1">Tuesday</option>
-    <option value="2">Wednesday</option>
-    <option value="3">Thursday</option>
-    <option value="4">Friday</option>
-    <option value="5">Saturday</option>
-    <option value="6">Sunday</option>
-  </select>
+<div class="employees-layout">
+  <div>
+    <p id="employees-status" class="muted" role="status">Loading employees…</p>
+    <div class="table-wrap">
+      <table id="employees-table" hidden>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Position</th>
+            <th scope="col">Qualifications</th>
+            <th scope="col">Weekly availability</th>
+            <th scope="col" class="num">Hour limit</th>
+            <th scope="col"><span class="visually-hidden">Action</span></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
 
-  <label for="availability-start">Start time</label>
-  <input id="availability-start" name="start_time" type="time" required>
+  <aside id="inspector" class="card inspector" aria-labelledby="inspector-title" hidden>
+    <div class="inspector-head">
+      <h2 id="inspector-title"></h2>
+      <span id="inspector-status" class="pill success">Active</span>
+    </div>
 
-  <label for="availability-end">End time</label>
-  <input id="availability-end" name="end_time" type="time" required>
+    <form id="employee-form" class="form" novalidate>
+      <label>Full name
+        <input id="employee-name" name="name" maxlength="100" required>
+      </label>
+      <div class="form-row">
+        <label>Position
+          <input id="employee-position" name="position" maxlength="100" required>
+        </label>
+        <label>Max weekly hours
+          <input id="employee-hours" name="max_weekly_hours" type="number" min="0.01" max="168" step="0.01" required>
+        </label>
+      </div>
 
-  <button type="submit" disabled>Add availability</button>
-</form>
-<p id="employees-status" role="status">Loading employees…</p>
-<table id="employees-table" hidden>
-  <thead>
-    <tr>
-      <th scope="col">Name</th>
-      <th scope="col">Position</th>
-      <th scope="col">Qualifications</th>
-      <th scope="col">Availability</th>
-      <th scope="col">Weekly limit</th>
-      <th scope="col">Actions</th>
-    </tr>
-  </thead>
-  <tbody></tbody>
-</table>
+      <fieldset class="field">
+        <legend>Qualifications</legend>
+        <ul id="qualification-chips" class="chips"></ul>
+        <div class="add-row">
+          <input id="qualification-input" aria-label="New qualification" placeholder="e.g. food safety" maxlength="100">
+          <button id="add-qualification-btn" class="btn secondary small" type="button">Add</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Weekly availability</legend>
+        <ul id="slot-list" class="slots"></ul>
+        <div class="add-row">
+          <select id="slot-day" aria-label="Day">
+            <option value="0">Mon</option><option value="1">Tue</option><option value="2">Wed</option>
+            <option value="3">Thu</option><option value="4">Fri</option><option value="5">Sat</option>
+            <option value="6">Sun</option>
+          </select>
+          <input id="slot-start" type="time" aria-label="Start time" value="09:00">
+          <input id="slot-end" type="time" aria-label="End time" value="17:00">
+          <button id="add-slot-btn" class="btn secondary small" type="button">
+            <span class="icon" aria-hidden="true">add</span>Add slot
+          </button>
+        </div>
+      </fieldset>
+
+      <div id="form-error" class="banner error" role="alert" hidden>
+        <span class="icon" aria-hidden="true">error</span><span id="form-error-text"></span>
+      </div>
+
+      <div class="inspector-actions">
+        <button id="deactivate-btn" class="btn danger" type="button">Deactivate</button>
+        <button id="cancel-btn" class="btn secondary" type="button">Cancel</button>
+        <button id="save-btn" class="btn" type="submit">Save changes</button>
+      </div>
+    </form>
+
+    <details id="account-section" class="account-section">
+      <summary>Create a login for this employee</summary>
+      <form id="account-form" class="form" novalidate>
+        <p class="muted">They sign in with these details to see their own shifts on My Shifts.</p>
+        <div class="form-row">
+          <label>Username
+            <input id="account-username" maxlength="100" autocomplete="off" required>
+          </label>
+          <label>Password
+            <input id="account-password" type="password" minlength="8" autocomplete="new-password" required>
+          </label>
+        </div>
+        <div id="account-error" class="banner error" role="alert" hidden></div>
+        <button id="account-btn" class="btn secondary" type="submit">
+          <span class="icon" aria-hidden="true">key</span>Create login
+        </button>
+      </form>
+    </details>
+  </aside>
+</div>
+
+<dialog id="deactivate-dialog" aria-labelledby="deactivate-title">
+  <h2 id="deactivate-title">Deactivate employee?</h2>
+  <p id="deactivate-text"></p>
+  <div id="deactivate-error" class="banner error" role="alert" hidden></div>
+  <div class="dialog-actions">
+    <button class="btn secondary" type="button" data-close>Cancel</button>
+    <button id="confirm-deactivate" class="btn danger" type="button">Deactivate</button>
+  </div>
+</dialog>
 {% endblock %}
+
 {% block scripts %}
 <script>
-const employeeStatus = document.getElementById('employees-status');
-const employeeTable = document.getElementById('employees-table');
-const employeeForm = document.getElementById('add-employee-form');
-const addButton = employeeForm.querySelector('button');
-const availabilityForm = document.getElementById('add-availability-form');
-const availabilityEmployee = document.getElementById('availability-employee');
-const availabilityButton = availabilityForm.querySelector('button');
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const table = document.getElementById('employees-table');
+const listStatus = document.getElementById('employees-status');
+const inspector = document.getElementById('inspector');
+const form = document.getElementById('employee-form');
+const formError = document.getElementById('form-error');
+const saveButton = document.getElementById('save-btn');
+const addButton = document.getElementById('add-employee-btn');
+const deactivateDialog = document.getElementById('deactivate-dialog');
 
-const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const availabilityByEmployee = new Map();
+let employees = [];
+let selected = null;   // the employee being edited, or null when adding one
+let returnTo = null;   // who Cancel goes back to after starting to add an employee
+let draft = { qualifications: [], slots: [] };
 
-function renderAvailability(availability) {
-  const { cell, slots, employeeId, employeeName } = availability;
-  cell.replaceChildren();
+const field = id => document.getElementById(id);
+const slotKey = s => `${s.day_of_week}|${s.start_time}|${s.end_time}`;
+const short = t => (t.endsWith(':00') ? t.slice(0, 2) : t);
+const slotLabel = s => `${DAYS[s.day_of_week]} ${s.start_time}–${s.end_time}`;
+const sortSlots = slots => slots.sort((a, b) => slotKey(a).localeCompare(slotKey(b)));
+const initials = name => name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
+const hoursText = h => `${Number.isInteger(h) ? h : h.toFixed(2).replace(/0$/, '')} hrs`;
 
-  if (slots.length === 0) {
-    cell.textContent = '—';
+function errorText(error) {
+  return error.violations?.length ? `${error.message}: ${error.violations.join(' ')}` : error.message;
+}
+
+function renderTable() {
+  table.tBodies[0].innerHTML = employees.map(e => `
+    <tr data-id="${e.id}" class="${selected?.id === e.id ? 'selected' : ''}">
+      <td><div class="person"><span class="avatar">${esc(initials(e.name))}</span>${esc(e.name)}</div></td>
+      <td>${esc(e.position)}</td>
+      <td><div class="chip-row">${e.qualifications.map(q => `<span class="pill info">${esc(q)}</span>`).join('') || '<span class="muted">—</span>'}</div></td>
+      <td><div class="chip-row">${e.availability.map(s => `<span class="chip mono" title="${esc(slotLabel(s))}">${DAYS[s.day_of_week]} ${esc(short(s.start_time))}–${esc(short(s.end_time))}</span>`).join('') || '<span class="muted">None</span>'}</div></td>
+      <td class="num mono">${esc(hoursText(e.max_weekly_hours))}</td>
+      <td><button class="link-btn" type="button" data-edit="${e.id}" aria-label="Edit ${esc(e.name)}">Edit</button></td>
+    </tr>`).join('');
+  table.hidden = employees.length === 0;
+  listStatus.hidden = employees.length > 0;
+  listStatus.textContent = 'No active employees. Add one to get started.';
+}
+
+function renderDraft() {
+  field('qualification-chips').innerHTML = draft.qualifications.map((q, i) => `
+    <li class="pill info">${esc(q)}
+      <button type="button" class="chip-remove" data-remove-qualification="${i}" aria-label="Remove ${esc(q)}">
+        <span class="icon" aria-hidden="true">close</span></button></li>`).join('')
+    || '<li class="muted">No qualifications</li>';
+  field('slot-list').innerHTML = draft.slots.map((s, i) => `
+    <li class="slot"><span class="mono">${esc(slotLabel(s))}</span>
+      <button type="button" class="link-btn danger" data-remove-slot="${i}" aria-label="Remove ${esc(slotLabel(s))}">Remove</button></li>`).join('')
+    || '<li class="muted">No availability yet</li>';
+}
+
+function openEditor(employee) {
+  selected = employee;
+  formError.hidden = true;
+  inspector.hidden = false;
+  field('inspector-title').textContent = employee ? `Edit employee — ${employee.name}` : 'Add employee';
+  field('inspector-status').hidden = !employee;
+  field('deactivate-btn').hidden = !employee;
+  field('cancel-btn').hidden = Boolean(employee);
+  field('account-section').hidden = !employee;
+  field('account-section').open = false;
+  field('account-form').reset();
+  field('account-error').hidden = true;
+  saveButton.textContent = employee ? 'Save changes' : 'Add employee';
+  field('employee-name').value = employee?.name ?? '';
+  field('employee-position').value = employee?.position ?? '';
+  field('employee-hours').value = employee?.max_weekly_hours ?? 40;
+  draft = {
+    qualifications: [...(employee?.qualifications ?? [])],
+    slots: sortSlots((employee?.availability ?? []).map(s => ({ ...s }))),
+  };
+  renderDraft();
+  renderTable();
+}
+
+function hasUnsavedChanges() {
+  if (inspector.hidden) return false;
+  const name = field('employee-name').value.trim();
+  const position = field('employee-position').value.trim();
+  if (!selected) return Boolean(name || position || draft.qualifications.length || draft.slots.length);
+  return name !== selected.name || position !== selected.position
+    || Number(field('employee-hours').value) !== selected.max_weekly_hours
+    || draft.qualifications.join('|') !== selected.qualifications.join('|')
+    || draft.slots.map(slotKey).join() !== sortSlots([...selected.availability]).map(slotKey).join();
+}
+
+const okToLeaveEditor = () => !hasUnsavedChanges() || window.confirm('Discard your unsaved changes?');
+
+function showFormError(text) {
+  field('form-error-text').textContent = text;
+  formError.hidden = false;
+}
+
+// Saves each changed part in turn. Parts saved before a failure stay saved, and the next
+// Save only retries what is still different.
+async function saveChanges(employee) {
+  const base = `/api/employees/${employee.id}`;
+  const steps = [];
+  const name = field('employee-name').value.trim();
+  const position = field('employee-position').value.trim();
+  const hours = Number(field('employee-hours').value);
+
+  if (name !== employee.name || position !== employee.position) {
+    steps.push(['details', async () => {
+      Object.assign(employee, await api(`${base}/details`, { method: 'PATCH', body: { name, position } }));
+    }]);
+  }
+  if (draft.qualifications.join('|') !== employee.qualifications.join('|')) {
+    steps.push(['qualifications', async () => {
+      const res = await api(`${base}/qualifications`, { method: 'PATCH', body: { qualifications: draft.qualifications } });
+      employee.qualifications = res.qualifications;
+    }]);
+  }
+  if (hours !== employee.max_weekly_hours) {
+    steps.push(['weekly hours', async () => {
+      const res = await api(`${base}/weekly-hours`, { method: 'PATCH', body: { max_weekly_hours: hours } });
+      employee.max_weekly_hours = res.max_weekly_hours;
+    }]);
+  }
+  const wanted = new Set(draft.slots.map(slotKey));
+  const existing = new Set(employee.availability.map(slotKey));
+  for (const slot of employee.availability.filter(s => !wanted.has(slotKey(s)))) {
+    steps.push([`availability (${slotLabel(slot)})`, async () => {
+      await api(`${base}/availability`, { method: 'DELETE', body: slot });
+      employee.availability = employee.availability.filter(s => slotKey(s) !== slotKey(slot));
+    }]);
+  }
+  for (const slot of draft.slots.filter(s => !existing.has(slotKey(s)))) {
+    steps.push([`availability (${slotLabel(slot)})`, async () => {
+      employee.availability = sortSlots([...employee.availability, await api(`${base}/availability`, { method: 'POST', body: slot })]);
+    }]);
+  }
+
+  for (const [label, run] of steps) {
+    try {
+      await run();
+    } catch (error) {
+      error.part = label;
+      throw error;
+    }
+  }
+  return steps.length;
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  formError.hidden = true;
+  if (!form.checkValidity()) {
+    showFormError('Enter a name, a position and weekly hours between 0.01 and 168.');
+    form.querySelector(':invalid').focus();
     return;
   }
 
-  for (const slot of slots) {
-    const item = document.createElement('div');
-    const label = `${weekdays[slot.day_of_week]} ${slot.start_time}–${slot.end_time}`;
-    const text = document.createElement('span');
-    text.textContent = `${label} `;
-
-    const removeButton = document.createElement('button');
-    removeButton.type = 'button';
-    removeButton.textContent = 'Remove';
-    removeButton.setAttribute(
-      'aria-label', `Remove ${label} availability for ${employeeName}`
-    );
-
-    removeButton.addEventListener('click', async () => {
-      removeButton.disabled = true;
-      try {
-        await api(`/api/employees/${employeeId}/availability`, {
-          method: 'DELETE',
-          body: slot,
-        });
-        availability.slots = availability.slots.filter(item => item !== slot);
-        renderAvailability(availability);
-        showMessage('Availability removed.');
-      } catch (error) {
-        showError(error);
-      } finally {
-        removeButton.disabled = false;
-      }
-    });
-
-    item.append(text, removeButton);
-    cell.append(item);
-  }
-}
-
-function addEmployeeRow(employee) {
-  const row = employeeTable.tBodies[0].insertRow();
-    const nameCell = row.insertCell();
-  const positionCell = row.insertCell();
-  const detailsForm = document.createElement('form');
-  detailsForm.id = `employee-details-${employee.id}`;
-
-  const nameInput = document.createElement('input');
-  nameInput.name = 'name';
-  nameInput.value = employee.name;
-  nameInput.required = true;
-  nameInput.maxLength = 100;
-  nameInput.setAttribute('aria-label', `Name for employee ${employee.id}`);
-
-  const positionInput = document.createElement('input');
-  positionInput.name = 'position';
-  positionInput.value = employee.position;
-  positionInput.required = true;
-  positionInput.maxLength = 100;
-  positionInput.setAttribute('form', detailsForm.id);
-  positionInput.setAttribute('aria-label', `Position for employee ${employee.id}`);
-
-  const saveDetailsButton = document.createElement('button');
-  saveDetailsButton.type = 'submit';
-  saveDetailsButton.textContent = 'Save details';
-
-  detailsForm.append(nameInput, saveDetailsButton);
-  nameCell.append(detailsForm);
-  positionCell.append(positionInput);
-
-  detailsForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    saveDetailsButton.disabled = true;
-    nameInput.disabled = true;
-    positionInput.disabled = true;
-
-    try {
-      const updated = await api(`/api/employees/${employee.id}/details`, {
-        method: 'PATCH',
-        body: { name: nameInput.value, position: positionInput.value },
-      });
-      employee.name = updated.name;
-      employee.position = updated.position;
-      nameInput.value = updated.name;
-      positionInput.value = updated.position;
-
-      for (const option of availabilityEmployee.options) {
-        if (option.value === String(employee.id)) {
-          option.textContent = updated.name;
-        }
-      }
-
-      availability.employeeName = updated.name;
-      renderAvailability(availability);
-      qualificationsInput.setAttribute('aria-label', `Qualifications for ${updated.name}`);
-      hoursInput.setAttribute('aria-label', `Maximum weekly hours for ${updated.name}`);
-      const deactivateButton = row.querySelector('[data-action="deactivate"]');
-      if (deactivateButton) {
-        deactivateButton.setAttribute('aria-label', `Deactivate ${updated.name}`);
-      }
-      showMessage('Employee details saved.');
-    } catch (error) {
-      nameInput.value = employee.name;
-      positionInput.value = employee.position;
-      showError(error);
-    } finally {
-      saveDetailsButton.disabled = false;
-      nameInput.disabled = false;
-      positionInput.disabled = false;
-    }
-  });
-    const qualificationsCell = row.insertCell();
-  const qualificationsForm = document.createElement('form');
-  const qualificationsInput = document.createElement('input');
-  qualificationsInput.value = employee.qualifications.join(', ');
-  qualificationsInput.setAttribute(
-    'aria-label', `Qualifications for ${employee.name}`
-  );
-  qualificationsInput.setAttribute(
-    'aria-describedby', 'employee-qualifications-help'
-  );
-
-  const saveQualificationsButton = document.createElement('button');
-  saveQualificationsButton.type = 'submit';
-  saveQualificationsButton.textContent = 'Save qualifications';
-
-  qualificationsForm.append(qualificationsInput, saveQualificationsButton);
-  qualificationsCell.append(qualificationsForm);
-
-  qualificationsForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    saveQualificationsButton.disabled = true;
-    qualificationsInput.disabled = true;
-
-    try {
-      const updated = await api(`/api/employees/${employee.id}/qualifications`, {
-        method: 'PATCH',
-        body: { qualifications: qualificationsInput.value },
-      });
-      employee.qualifications = updated.qualifications;
-      qualificationsInput.value = updated.qualifications.join(', ');
-      showMessage(`Qualifications saved for ${employee.name}.`);
-    } catch (error) {
-      qualificationsInput.value = employee.qualifications.join(', ');
-      showError(error);
-    } finally {
-      saveQualificationsButton.disabled = false;
-      qualificationsInput.disabled = false;
-    }
-  });
-
-  const availability = {
-    cell: row.insertCell(),
-    slots: employee.availability,
-    employeeId: employee.id,
-    employeeName: employee.name
-  };
-
-  availabilityByEmployee.set(String(employee.id), availability);
-  renderAvailability(availability);
-
-  const hoursCell = row.insertCell();
-  const hoursForm = document.createElement('form');
-  const hoursInput = document.createElement('input');
-  hoursInput.type = 'number';
-  hoursInput.min = '0.01';
-  hoursInput.max = '168';
-  hoursInput.step = '0.01';
-  hoursInput.required = true;
-  hoursInput.value = employee.max_weekly_hours;
-  hoursInput.setAttribute('aria-label', `Maximum weekly hours for ${employee.name}`);
-
-  const saveHoursButton = document.createElement('button');
-  saveHoursButton.type = 'submit';
-  saveHoursButton.textContent = 'Save hours';
-
-  hoursForm.append(hoursInput, saveHoursButton);
-  hoursCell.append(hoursForm);
-
-  hoursForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    saveHoursButton.disabled = true;
-    hoursInput.disabled = true;
-
-    try {
-      const updated = await api(`/api/employees/${employee.id}/weekly-hours`, {
-        method: 'PATCH',
-        body: { max_weekly_hours: Number(hoursInput.value) },
-      });
-      employee.max_weekly_hours = updated.max_weekly_hours;
-      hoursInput.value = updated.max_weekly_hours;
-      showMessage(`Weekly limit saved for ${employee.name}.`);
-    } catch (error) {
-      hoursInput.value = employee.max_weekly_hours;
-      showError(error);
-    } finally {
-      saveHoursButton.disabled = false;
-      hoursInput.disabled = false;
-    }
-  });
-  employeeStatus.hidden = true;
-  employeeTable.hidden = false;
-  availabilityEmployee.add(new Option(employee.name, employee.id));
-  availabilityButton.disabled = false;
-
-  const actionsCell = row.insertCell();
-  const deactivateButton = document.createElement('button');
-  deactivateButton.type = 'button';
-  deactivateButton.dataset.action = 'deactivate';
-  deactivateButton.textContent = 'Deactivate';
-  deactivateButton.setAttribute(
-    'aria-label', `Deactivate ${employee.name}`
-  );
-  actionsCell.append(deactivateButton);
-
-  deactivateButton.addEventListener('click', async () => {
-    if (!window.confirm(
-      `Deactivate ${employee.name}? Their record and past assignments will be retained.`
-    )) return;
-
-    deactivateButton.disabled = true;
-    try {
-      await api(`/api/employees/${employee.id}/deactivate`, {
+  saveButton.disabled = true;
+  let employee = selected;
+  try {
+    if (!employee) {
+      employee = await api('/api/employees', {
         method: 'POST',
+        body: {
+          name: field('employee-name').value.trim(),
+          position: field('employee-position').value.trim(),
+          max_weekly_hours: Number(field('employee-hours').value),
+          qualifications: draft.qualifications,
+        },
       });
-
-      const option = Array.from(availabilityEmployee.options).find(
-        item => item.value === String(employee.id)
-      );
-      if (option) option.remove();
-
-      availabilityByEmployee.delete(String(employee.id));
-      row.remove();
-
-      if (employeeTable.tBodies[0].rows.length === 0) {
-        employeeTable.hidden = true;
-        employeeStatus.hidden = false;
-        employeeStatus.textContent = 'No active employees.';
-      }
-
-      availabilityButton.disabled = availabilityEmployee.options.length <= 1;
-      showMessage(`${employee.name} deactivated.`);
-      addButton.focus();
-    } catch (error) {
-      showError(error);
-    } finally {
-      deactivateButton.disabled = false;
+      employees.push(employee);
+      selected = employee;
+      field('inspector-title').textContent = `Edit employee — ${employee.name}`;
+      await saveChanges(employee);   // adds the availability slots
+      showMessage(`${employee.name} added.`);
+    } else {
+      const changed = await saveChanges(employee);
+      showMessage(changed ? `Changes saved for ${employee.name}.` : 'Nothing to save.');
     }
+    openEditor(employee);
+  } catch (error) {
+    renderTable();
+    const prefix = error.part ? `Couldn't save ${error.part}. ` : '';
+    showFormError(`${prefix}${errorText(error)}`);
+    if (employee) {   // created, but a later part failed: keep editing the new record
+      field('deactivate-btn').hidden = false;
+      field('inspector-status').hidden = false;
+      field('cancel-btn').hidden = true;
+      saveButton.textContent = 'Save changes';
+    }
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+
+function addQualification() {
+  const input = field('qualification-input');
+  for (const value of input.value.split(',').map(v => v.trim().toLowerCase()).filter(Boolean)) {
+    if (!draft.qualifications.includes(value)) draft.qualifications.push(value);
+  }
+  draft.qualifications.sort();
+  input.value = '';
+  renderDraft();
+  input.focus();
+}
+
+field('add-qualification-btn').addEventListener('click', addQualification);
+field('qualification-input').addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); addQualification(); }
+});
+
+for (const id of ['slot-day', 'slot-start', 'slot-end']) {
+  field(id).addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); field('add-slot-btn').click(); }
   });
 }
+
+field('add-slot-btn').addEventListener('click', () => {
+  const slot = {
+    day_of_week: Number(field('slot-day').value),
+    start_time: field('slot-start').value,
+    end_time: field('slot-end').value,
+  };
+  formError.hidden = true;
+  if (!slot.start_time || !slot.end_time || slot.end_time <= slot.start_time) {
+    showFormError('Choose an end time after the start time.');
+    return;
+  }
+  const overlaps = draft.slots.some(s => s.day_of_week === slot.day_of_week
+    && s.start_time < slot.end_time && s.end_time > slot.start_time);
+  if (overlaps) {
+    showFormError(`${slotLabel(slot)} overlaps another slot on ${DAYS[slot.day_of_week]}.`);
+    return;
+  }
+  draft.slots.push(slot);
+  sortSlots(draft.slots);
+  renderDraft();
+});
+
+inspector.addEventListener('click', event => {
+  const qualification = event.target.closest('[data-remove-qualification]');
+  const slot = event.target.closest('[data-remove-slot]');
+  if (qualification) draft.qualifications.splice(Number(qualification.dataset.removeQualification), 1);
+  if (slot) draft.slots.splice(Number(slot.dataset.removeSlot), 1);
+  if (qualification || slot) {
+    renderDraft();
+    field(qualification ? 'qualification-input' : 'slot-day').focus();
+  }
+});
+
+table.addEventListener('click', event => {
+  const edit = event.target.closest('[data-edit]');
+  if (!edit) return;
+  const employee = employees.find(e => e.id === Number(edit.dataset.edit));
+  if (employee !== selected && !okToLeaveEditor()) return;
+  openEditor(employee);
+  field('employee-name').focus();
+});
+
+addButton.addEventListener('click', () => {
+  if (selected === null && !inspector.hidden) return field('employee-name').focus();
+  if (!okToLeaveEditor()) return;
+  returnTo = selected;
+  openEditor(null);
+  field('employee-name').focus();
+});
+
+field('cancel-btn').addEventListener('click', () => {
+  if (!okToLeaveEditor()) return;
+  const previous = employees.includes(returnTo) ? returnTo : employees[0];
+  if (previous) openEditor(previous);
+  else inspector.hidden = true;
+});
+
+field('deactivate-btn').addEventListener('click', () => {
+  field('deactivate-text').textContent =
+    `${selected.name} will no longer be scheduled. Their record and past assignments are kept.`;
+  field('deactivate-error').hidden = true;
+  deactivateDialog.showModal();
+});
+
+deactivateDialog.addEventListener('click', event => {
+  if (event.target.closest('[data-close]')) deactivateDialog.close();
+});
+
+field('confirm-deactivate').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await api(`/api/employees/${selected.id}/deactivate`, { method: 'POST' });
+    const name = selected.name;
+    employees = employees.filter(e => e.id !== selected.id);
+    deactivateDialog.close();
+    showMessage(`${name} deactivated.`);
+    if (employees.length) {
+      openEditor(employees[0]);
+    } else {
+      inspector.hidden = true;
+      selected = null;
+      renderTable();
+    }
+    addButton.focus();
+  } catch (error) {
+    const box = field('deactivate-error');
+    box.textContent = errorText(error);
+    box.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+field('account-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const box = field('account-error');
+  const username = field('account-username').value.trim();
+  const password = field('account-password').value;
+  box.hidden = true;
+  if (!username || password.length < 8) {
+    box.textContent = 'Enter a username and a password of at least 8 characters.';
+    box.hidden = false;
+    return;
+  }
+  const button = field('account-btn');
+  button.disabled = true;
+  try {
+    await api('/api/auth/users', {
+      method: 'POST',
+      body: { username, password, role: 'employee', employee_id: selected.id },
+    });
+    field('account-form').reset();
+    field('account-section').open = false;
+    showMessage(`Login "${username}" created for ${selected.name}.`);
+  } catch (error) {
+    box.textContent = /already exists/.test(error.message)
+      ? `The username "${username}" is already taken. Choose another.`
+      : errorText(error);
+    box.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 api('/api/employees')
-  .then(employees => {
-    if (employees.length === 0) {
-      employeeStatus.textContent = 'No active employees.';
-    }
-    employees.forEach(addEmployeeRow);
+  .then(list => {
+    employees = list;
     addButton.disabled = false;
+    if (employees.length) openEditor(employees[0]);
+    else renderTable();
   })
   .catch(error => {
-    employeeStatus.hidden = true;
+    listStatus.textContent = 'Unable to load employees.';
     showError(error);
   });
-
-employeeForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  addButton.disabled = true;
-
-  try {
-    const data = formData(employeeForm);
-    data.max_weekly_hours = Number(data.max_weekly_hours);
-
-    const employee = await api('/api/employees', {
-      method: 'POST',
-      body: data,
-    });
-    addEmployeeRow(employee);
-    employeeForm.reset();
-    showMessage('Employee added.');
-  } catch (error) {
-    showError(error);
-  } finally {
-    addButton.disabled = false;
-  }
-});
-availabilityForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  const { employee_id, day_of_week, start_time, end_time } = formData(availabilityForm);
-  availabilityButton.disabled = true;
-
-  try {
-    const slot = await api(`/api/employees/${employee_id}/availability`, {
-      method: 'POST',
-      body: { day_of_week: Number(day_of_week), start_time, end_time },
-    });
-    const availability = availabilityByEmployee.get(employee_id);
-    availability.slots.push(slot);
-    renderAvailability(availability);
-    availabilityForm.reset();
-    showMessage('Availability added.');
-  } catch (error) {
-    showError(error);
-  } finally {
-    availabilityButton.disabled = false;
-  }
-});
 </script>
 {% endblock %}

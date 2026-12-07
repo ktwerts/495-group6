@@ -314,6 +314,26 @@ def report_absence(employee_id: int, on_date: str, reason=None) -> dict:
     return {"id": absence_id, "employee_id": employee_id, "date": on_date, "reason": reason}
 
 
+def list_absences(start: str, end: str) -> list[dict]:
+    """Return recorded absences between two dates (inclusive), with employee names."""
+    _parse_date(start)
+    _parse_date(end)
+    if start > end:
+        raise ValidationError("Start date cannot be after end date.")
+
+    rows = get_db().execute(
+        """
+        SELECT id, employee_id, date, reason
+        FROM absences
+        WHERE date BETWEEN ? AND ?
+        ORDER BY date, id
+        """,
+        (start, end),
+    )
+    names = {e["id"]: e["name"] for e in employees.list_employees(include_inactive=True)}
+    return [{**dict(row), "employee_name": names.get(row["employee_id"])} for row in rows]
+
+
 def cancel_absence(absence_id: int) -> dict:
     """Delete a mistaken absence so the employee is eligible again that day.
 

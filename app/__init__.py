@@ -11,7 +11,7 @@ Application factory. Each feature area lives in its own module (blueprint):
 import logging
 import os
 
-from flask import Flask, render_template
+from flask import Flask, g, render_template
 from werkzeug.routing import IntegerConverter
 
 from app.config import get_config
@@ -67,7 +67,19 @@ def create_app(config_name: str | None = None, overrides: dict | None = None) ->
 
     @app.get("/")
     def index():
-        return render_template("index.html")
+        return render_template("index.html", employee=_linked_employee())
+
+    def _linked_employee() -> dict | None:
+        """The employee record behind an employee login, for the My Shifts heading."""
+        if not g.user or g.user["role"] != "employee" or g.user["employee_id"] is None:
+            return None
+        from app.employees import service as employees
+        from app.errors import NotFoundError
+
+        try:
+            return employees.get_employee(g.user["employee_id"])
+        except NotFoundError:
+            return None
 
     @app.get("/health")
     def health():
